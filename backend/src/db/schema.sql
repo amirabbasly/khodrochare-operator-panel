@@ -134,15 +134,3 @@ CREATE TABLE IF NOT EXISTS rescuer_merge_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_loads_customer_phone ON loads(customer_phone);
 CREATE INDEX IF NOT EXISTS idx_rescuer_app_links_rescuer ON rescuer_app_links(rescuer_id);
-CREATE TABLE IF NOT EXISTS dispatch_regions (
- id SERIAL PRIMARY KEY, city VARCHAR(100) NOT NULL, name VARCHAR(100) NOT NULL,
- aliases TEXT NOT NULL DEFAULT '', latitude DOUBLE PRECISION NOT NULL, longitude DOUBLE PRECISION NOT NULL,
- UNIQUE(city,name)
-);
-
--- Initial neighborhood reference points; editable by administrators.
--- Sources: OpenStreetMap nodes 5637866019 (Jamaran), 5637867018 (Niavaran).
-INSERT INTO dispatch_regions(city,name,aliases,latitude,longitude)
-VALUES ('تهران','جماران','جماران تهران',35.81985,51.45831),
-       ('تهران','نیاوران','نياوران',35.81606,51.47095)
-ON CONFLICT(city,name) DO NOTHING;

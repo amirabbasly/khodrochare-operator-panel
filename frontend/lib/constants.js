@@ -39,7 +39,6 @@ export const CANCEL_REASON_SUGGESTIONS = [
 ];
 
 export const NAV_ITEMS = [
-  {href:'/dispatch-regions',label:'مناطق اعزام',icon:'◎',description:'محدوده‌ها و نزدیکی امدادگران',roles:['admin','operator']},
   { href: '/super-app', label: 'سوپر اپلیکیشن خودرو چاره', icon: '◈', description: 'بارها، حساب‌ها و بررسی آگهی‌های اپلیکیشن', roles: ['admin','operator'] },
   {
     href: '/dashboard',

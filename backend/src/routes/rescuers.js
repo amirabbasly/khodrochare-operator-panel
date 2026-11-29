@@ -173,12 +173,27 @@ router.post('/merge-duplicates',adminOnly,asyncHandler(async(req,res)=>{
  const result=await require('../services/rescuerMerge').mergeRescuers(await getDb(),drivers,req.user);res.json({...result,message:'یکپارچه‌سازی امدادگران با حفظ سوابق انجام شد.'});
 }));
 router.get('/suggestions',asyncHandler(async(req,res)=>{
- const query=parse(z.object({cityName:z.string().trim().max(100).default(''),zoneName:z.string().trim().max(100).default(''),address:z.string().trim().max(500).default(''),loadType:z.enum(['transport','onsite_repair','garage_dispatch']).default('transport')}),req.query),db=await getDb();
- const rows=await db.many(`SELECT ${RESCUER_SELECT}, COALESCE(busy.busy_count,0) AS busy_count ${RESCUER_FROM} LEFT JOIN (SELECT rescuer_id,COUNT(*)::int AS busy_count FROM loads WHERE status <> 'cancelled' AND follow_up <> 'done' GROUP BY rescuer_id) busy ON busy.rescuer_id=r.id WHERE r.is_active=TRUE`);
- const ids=[...new Set(rows.map(row=>row.app_user_id).filter(Boolean))],availability=new Map();let appAvailabilityUnavailable=false;
- try{for(let index=0;index<ids.length;index+=50){const value=await require('../services/superAppClient').callOperator(req.user,'/driver-dispatch?availability=1&ids='+ids.slice(index,index+50).join(','));for(const item of value.items)availability.set(item.id,item);}}catch{appAvailabilityUnavailable=true;}
- const regions=await db.many('SELECT * FROM dispatch_regions');
- const value=require('../services/dispatch').rankRescuers(rows.map(row=>({...publicRescuer(row),busyCount:Number(row.busy_count)})),regions,query,availability);res.json({...value,appAvailabilityUnavailable});
+ const query=parse(z.object({cityName:z.string().trim().min(1).max(100),zoneName:z.string().trim().max(100).default(''),address:z.string().trim().max(500).default(''),loadType:z.enum(['transport','onsite_repair','garage_dispatch']).default('transport')}),req.query),db=await getDb();
+ const local=await db.many(`SELECT r.id,r.phone,r.is_active,COALESCE(busy.busy_count,0) AS busy_count FROM rescuers r LEFT JOIN (SELECT rescuer_id,COUNT(*)::int AS busy_count FROM loads WHERE status <> 'cancelled' AND follow_up <> 'done' GROUP BY rescuer_id) busy ON busy.rescuer_id=r.id ORDER BY r.id`);
+ const groups=new Map(),normalize=require('../services/rescuerMerge').normalizePhone;
+ for(const row of local){const phone=normalize(row.phone);if(!phone)continue;const group=groups.get(phone)||[];group.push(row);groups.set(phone,group);}
+ const items=[];let origin=null,page=1;
+ while(true){const params=new URLSearchParams({...query,page:String(page)});const value=await require('../services/superAppClient').callOperator(req.user,'/driver-suggestions?'+params);origin=value.origin;
+  for(const item of value.items){const matching=groups.get(normalize(item.phone))||[];if(matching.some(row=>!row.is_active||Number(row.busy_count)>0))continue;items.push({...item,id:matching[0]?.id||item.id});}
+  if(items.length>=20||page>=value.pagination.totalPages)break;page++;
+ }
+ items.sort((a,b)=>b.priority-a.priority||(b.rating??-1)-(a.rating??-1));
+ res.json({origin:origin?{...origin,city:query.cityName}:null,items:items.slice(0,20),source:'application'});
+}));
+router.post('/application-select',asyncHandler(async(req,res)=>{
+ const {appUserId}=parse(z.object({appUserId:z.string().uuid()}),req.body);
+ const source=require('../services/superAppClient');
+ const state=await source.callOperator(req.user,'/driver-dispatch?availability=1&ids='+appUserId);
+ if(!state.items[0]?.eligible)throw ApiError.conflict('این امدادگر دیگر آماده دریافت بار نیست؛ پیشنهادها را دوباره دریافت کنید.');
+ const value=await source.callOperator(req.user,'/driver-verifications/'+appUserId);
+ if(!value.user?.isActive||value.user.verificationStatus!=='APPROVED')throw ApiError.conflict('وضعیت حساب تغییر کرده است؛ پیشنهادها را دوباره دریافت کنید.');
+ await require('../services/rescuerMerge').mergeRescuers(await getDb(),[value.user],req.user,{partial:true});
+ const row=await (await getDb()).one(`SELECT ${RESCUER_SELECT} ${RESCUER_FROM} WHERE al.app_user_id=$1`,[appUserId]);res.json({item:publicRescuer(row)});
 }));
 router.get(
   '/:id',

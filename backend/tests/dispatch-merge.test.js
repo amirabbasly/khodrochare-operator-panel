@@ -2,7 +2,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {bootstrap,tokenFor,shutdown,request}=require('./helpers');
 const {normalizePhone,mergeRescuers}=require('../src/services/rescuerMerge');
-const {rankRescuers}=require('../src/services/dispatch');
 let app,db,admin,operator;
 test.before(async()=>{({app,db}=await bootstrap());admin=await tokenFor(app,'admin','admin12345','admin');operator=await tokenFor(app,'ali.rezaei','operator12345','operator');});
 test.after(shutdown);
@@ -30,39 +29,32 @@ test('merge canonical phone variants preserves all loads, notes, app identity an
  const changedPhone='09129990018';await mergeRescuers(db,[{...drivers[0],phone:changedPhone}],{id:1});assert.equal((await db.one('SELECT * FROM rescuers WHERE id=$1',[a.id])).phone,changedPhone);
  assert.equal(Number(await db.scalar('SELECT rescuer_id FROM loads WHERE customer_phone=$1',['09129990009'])),a.id);
 });
-test('suggestions prioritize nearest free compatible rescuer and require live app eligibility',()=>{
- const regions=[{id:1,name:'جماران',city:'تهران',aliases:'جمـاران',latitude:35.81,longitude:51.46},{id:2,name:'نیاوران',city:'تهران',aliases:'نياوران',latitude:35.81,longitude:51.47},{id:3,name:'تجریش',city:'تهران',aliases:'',latitude:35.8,longitude:51.43}];
- const row=(id,zone,busy=0)=>({id,fullName:'امدادگر',cityName:'تهران',zoneName:zone,isActive:true,workType:'transport',busyCount:busy,stats:{confirmed:9,cancelled:1}});
- const options={address:'خیابان جماران',cityName:'تهران',loadType:'transport'};
- let value=rankRescuers([row(1,'نیاوران'),row(2,'تجریش'),row(3,'نیاوران',1)],regions,options);assert.equal(value.origin.name,'جماران');assert.deepEqual(value.items.map(v=>v.id),[1,2]);assert.equal(value.items[0].rating,4.5);
- value=rankRescuers([{...row(1,'نیاوران'),appUserId:'app'},row(2,'تجریش')],regions,options,new Map([['app',{eligible:false}]]));assert.deepEqual(value.items.map(v=>v.id),[2]);
- assert.equal(rankRescuers([row(1,'نامشخص')],regions,options).items[0].distanceKm,null);
- assert.equal(rankRescuers([{...row(1,'نیاوران'),workType:'garage',workTypes:['garage','transport']}],regions,options).items.length,1);
- assert.equal(rankRescuers([{...row(1,'نیاوران'),appUserId:'app'}],regions,options,new Map([['app',{eligible:true,services:['TOWING']}]] )).items.length,1);
- assert.equal(rankRescuers([{...row(1,'نیاوران'),appUserId:'app'}],regions,options,new Map([['app',{eligible:true,services:['REPAIR']}]] )).items.length,0);
-});
-test('region administration is restricted, supports updates and sales funnel is monotonic',async()=>{
- const body={city:'تهران',name:'محدوده تست',aliases:'نام جایگزین',latitude:35.8,longitude:51.4};
- assert.equal((await request(app).post('/api/dispatch/regions').set('Authorization',`Bearer ${operator}`).send(body)).status,403);
- assert.equal((await request(app).post('/api/dispatch/regions').set('Authorization',`Bearer ${admin}`).send(body)).status,201);
+test('obsolete dispatch region endpoints are removed and funnel remains monotonic',async()=>{
+ assert.equal((await request(app).get('/api/dispatch/regions').set('Authorization',`Bearer ${operator}`)).status,404);
+ assert.equal((await request(app).post('/api/dispatch/regions').set('Authorization',`Bearer ${admin}`).send({})).status,404);
  assert.equal((await request(app).post('/api/rescuers/merge-duplicates').set('Authorization',`Bearer ${operator}`).send({})).status,403);
- assert.equal((await request(app).get('/api/rescuers/suggestions?cityName=تهران&zoneName=جماران&loadType=transport').set('Authorization',`Bearer ${operator}`)).status,200);
- const summary=await request(app).get('/api/stats/overview').set('Authorization',`Bearer ${operator}`);assert.equal(summary.status,200);const v=summary.body.totals;assert.ok(v.loads>=v.confirmed&&v.confirmed>=v.completed&&v.completed>=v.completedPaid);
+ const summary=await request(app).get('/api/stats/overview').set('Authorization',`Bearer ${operator}`);const v=summary.body.totals;assert.ok(v.loads>=v.confirmed&&v.confirmed>=v.completed&&v.completed>=v.completedPaid);
 });
 test('admin sync reads every signed application page, imports new drivers once and refreshes verification in the unified list',async()=>{
  const {createServer}=require('node:http'),config=require('../src/config'),{createHash,createHmac}=require('node:crypto');
  const old={...config.superApp},calls=[];
  const drivers=[1,2].map(n=>({id:`00000000-0000-4000-8000-00000000001${n}`,phone:`0912777000${n}`,fullName:`امدادگر وارداتی ${n}`,vehicleType:'نیسان',vehiclePlate:'نمونه',services:['TOWING'],isActive:true,verificationStatus:'APPROVED',activityCity:'تهران',activityDistrict:'نیاوران'}));
  config.superApp.secret='test-only-signed-operator-secret-at-least-32-characters';
- const server=createServer((req,res)=>{const h=req.headers,actor=JSON.parse(Buffer.from(h['x-operator-actor'],'base64url').toString());assert.equal(actor.role,'admin');
+ const server=createServer((req,res)=>{const h=req.headers,actor=JSON.parse(Buffer.from(h['x-operator-actor'],'base64url').toString());assert.ok(['admin','operator'].includes(actor.role));
   assert.equal(h['x-operator-signature'],createHmac('sha256',config.superApp.secret).update(['GET',req.url,h['x-operator-time'],h['x-operator-nonce'],h['x-operator-actor'],createHash('sha256').update('null').digest('hex')].join('\n')).digest('hex'));
   const url=new URL(req.url,'http://localhost');calls.push(url.pathname+url.search);res.setHeader('Content-Type','application/json');
+  if(url.pathname.endsWith('/driver-suggestions'))return res.end(JSON.stringify({origin:{name:'سعادت آباد',area:'WEST'},items:drivers.map(v=>({...v,appUserId:v.id,appCity:v.activityCity,appDistrict:v.activityDistrict,priority:2,rating:null,ratingSamples:0,reason:'محدوده غرب'})),pagination:{totalPages:1}}));
+  if(url.pathname.includes('/driver-verifications/'))return res.end(JSON.stringify({user:drivers.find(v=>url.pathname.endsWith(v.id))}));
   if(url.pathname.endsWith('/driver-verifications'))return res.end(JSON.stringify({items:[drivers[Number(url.searchParams.get('page'))-1]],pagination:{totalPages:2}}));
-  return res.end(JSON.stringify({items:drivers.map(v=>({id:v.id,verificationStatus:v.verificationStatus,isActive:true,services:v.services}))}));
+  return res.end(JSON.stringify({items:drivers.map(v=>({id:v.id,verificationStatus:v.verificationStatus,isActive:true,services:v.services,eligible:true}))}));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));config.superApp.url=`http://127.0.0.1:${server.address().port}`;
- try{const result=await request(app).post('/api/rescuers/merge-duplicates').set('Authorization',`Bearer ${admin}`).send({});assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.created,2);assert.equal(result.body.linked,2);assert.equal(calls.filter(v=>v.includes('/driver-verifications?')).length,2);
+ try{const unsynced=await request(app).get('/api/rescuers/suggestions?cityName=تهران&zoneName=غرب&loadType=transport').set('Authorization',`Bearer ${operator}`);assert.equal(unsynced.status,200,JSON.stringify(unsynced.body));assert.equal(unsynced.body.items[0].id,drivers[0].id);
+  const oldCount=Number(await db.scalar('SELECT COUNT(*) FROM rescuer_app_links'));const operatorChoice=await request(app).post('/api/rescuers/application-select').set('Authorization',`Bearer ${operator}`).send({appUserId:drivers[0].id});assert.equal(operatorChoice.status,200,JSON.stringify(operatorChoice.body));assert.equal(typeof operatorChoice.body.item.id,'number');assert.equal(Number(await db.scalar('SELECT COUNT(*) FROM rescuer_app_links')),oldCount+1);
+  const result=await request(app).post('/api/rescuers/merge-duplicates').set('Authorization',`Bearer ${admin}`).send({});assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.created,1);assert.equal(result.body.linked,2);assert.equal(calls.filter(v=>v.includes('/driver-verifications?')).length,2);
   const list=await request(app).get('/api/rescuers?q=09127770001').set('Authorization',`Bearer ${admin}`);assert.equal(list.status,200);assert.equal(list.body.items.length,1);assert.equal(list.body.items[0].appVerified,true);
+  const suggestions=await request(app).get('/api/rescuers/suggestions?cityName=تهران&zoneName=سعادت%20آباد&loadType=transport').set('Authorization',`Bearer ${admin}`);assert.equal(suggestions.status,200,JSON.stringify(suggestions.body));assert.equal(suggestions.body.source,'application');assert.equal(suggestions.body.items.length,2);assert.equal(suggestions.body.items[0].appUserId,drivers[0].id);
+  const before=await db.scalar('SELECT COUNT(*) FROM rescuer_app_links');const picked=await request(app).post('/api/rescuers/application-select').set('Authorization',`Bearer ${admin}`).send({appUserId:drivers[0].id});assert.equal(picked.status,200,JSON.stringify(picked.body));assert.equal(await db.scalar('SELECT COUNT(*) FROM rescuer_app_links'),before);
   const duplicate=await request(app).post('/api/rescuers').set('Authorization',`Bearer ${admin}`).send({firstName:'نام',lastName:'نمونه',phone:drivers[0].phone,vehicle:'خودرو',plate:'پلاک',workType:'transport'});assert.equal(duplicate.status,409);
  }finally{Object.assign(config.superApp,old);await new Promise(resolve=>server.close(resolve));}
 });

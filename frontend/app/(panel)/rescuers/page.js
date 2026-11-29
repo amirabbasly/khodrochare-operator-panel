@@ -530,7 +530,7 @@ function PanelRescuers() {
         ) : null}
       </Modal>
 
-      <Modal open={Boolean(review)} title="حساب و احراز اپلیکیشن امدادگر" onClose={()=>setReview(null)}>{review&&<LinkedDriverAccount userId={review} onChanged={load} onDeleted={()=>{setReview(null);load();}}/>}</Modal>
+      <Modal size="driver-account-modal" open={Boolean(review)} title="حساب و احراز اپلیکیشن امدادگر" onClose={()=>setReview(null)}>{review&&<LinkedDriverAccount userId={review} onChanged={load} onDeleted={()=>{setReview(null);load();}}/>}</Modal>
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="حذف امدادگر"
