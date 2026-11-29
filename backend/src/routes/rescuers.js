@@ -29,8 +29,9 @@ const router = express.Router();
 router.use(authRequired);
 
 const RESCUER_SELECT = `
+  al.app_user_id, al.verification_status, al.activity_city, al.activity_district, al.synced_at,
   r.id, r.first_name, r.last_name, r.phone, r.vehicle, r.plate,
-  r.zone_id, r.city_id, r.work_type, r.is_active, r.notes, r.created_at, r.updated_at,
+  r.zone_id, r.city_id, r.work_type, r.merged_work_types, r.is_active, r.notes, r.created_at, r.updated_at,
   z.name AS zone_name,
   c.name AS city_name,
   COALESCE(s.total_loads, 0)     AS total_loads,
@@ -45,6 +46,7 @@ const RESCUER_SELECT = `
 
 const RESCUER_FROM = `
   FROM rescuers r
+  LEFT JOIN rescuer_app_links al ON al.rescuer_id=r.id
   LEFT JOIN zones z ON z.id = r.zone_id
   LEFT JOIN cities c ON c.id = r.city_id
   LEFT JOIN (
@@ -147,7 +149,13 @@ router.get(
       where.params
     );
 
+    let appStatusStale=false;
+    const appIds=rows.map(row=>row.app_user_id).filter(Boolean),liveStatus=new Map();
+    if(appIds.length){try{for(let index=0;index<appIds.length;index+=50){const result=await require('../services/superAppClient').callOperator(req.user,'/driver-dispatch?ids='+appIds.slice(index,index+50).join(','),{timeoutMs:3000});for(const item of result.items)liveStatus.set(item.id,item);}
+      for(const row of rows){if(!row.app_user_id)continue;const live=liveStatus.get(row.app_user_id);if(live)row.verification_status=live.verificationStatus;else{row.app_user_id=null;row.verification_status=null;}}
+    }catch{appStatusStale=true;}}
     res.json({
+      appStatusStale,
       items: rows.map(publicRescuer),
       pagination: paginationMeta({ page, limit, total }),
       summary: {
@@ -159,6 +167,19 @@ router.get(
   })
 );
 
+router.post('/merge-duplicates',adminOnly,asyncHandler(async(req,res)=>{
+ const drivers=[];let page=1;
+ while(true){const value=await require('../services/superAppClient').callOperator(req.user,`/driver-verifications?status=ALL&limit=50&page=${page}`);drivers.push(...value.items);if(page>=value.pagination.totalPages)break;if(++page>10000)throw ApiError.badRequest('تعداد صفحات بیش از حد مجاز است.');}
+ const result=await require('../services/rescuerMerge').mergeRescuers(await getDb(),drivers,req.user);res.json({...result,message:'یکپارچه‌سازی امدادگران با حفظ سوابق انجام شد.'});
+}));
+router.get('/suggestions',asyncHandler(async(req,res)=>{
+ const query=parse(z.object({cityName:z.string().trim().max(100).default(''),zoneName:z.string().trim().max(100).default(''),address:z.string().trim().max(500).default(''),loadType:z.enum(['transport','onsite_repair','garage_dispatch']).default('transport')}),req.query),db=await getDb();
+ const rows=await db.many(`SELECT ${RESCUER_SELECT}, COALESCE(busy.busy_count,0) AS busy_count ${RESCUER_FROM} LEFT JOIN (SELECT rescuer_id,COUNT(*)::int AS busy_count FROM loads WHERE status <> 'cancelled' AND follow_up <> 'done' GROUP BY rescuer_id) busy ON busy.rescuer_id=r.id WHERE r.is_active=TRUE`);
+ const ids=[...new Set(rows.map(row=>row.app_user_id).filter(Boolean))],availability=new Map();let appAvailabilityUnavailable=false;
+ try{for(let index=0;index<ids.length;index+=50){const value=await require('../services/superAppClient').callOperator(req.user,'/driver-dispatch?availability=1&ids='+ids.slice(index,index+50).join(','));for(const item of value.items)availability.set(item.id,item);}}catch{appAvailabilityUnavailable=true;}
+ const regions=await db.many('SELECT * FROM dispatch_regions');
+ const value=require('../services/dispatch').rankRescuers(rows.map(row=>({...publicRescuer(row),busyCount:Number(row.busy_count)})),regions,query,availability);res.json({...value,appAvailabilityUnavailable});
+}));
 router.get(
   '/:id',
   asyncHandler(async (req, res) => {
@@ -208,6 +229,8 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = parse(createSchema, req.body);
     const db = await getDb();
+    const normalizedPhone=require('../services/rescuerMerge').normalizePhone(data.phone);
+    if(normalizedPhone){const existing=(await db.many('SELECT id,phone FROM rescuers')).find(row=>require('../services/rescuerMerge').normalizePhone(row.phone)===normalizedPhone);if(existing)throw ApiError.conflict('این شماره قبلاً برای امدادگر ثبت شده است؛ رکورد موجود را ویرایش کنید.');data.phone=normalizedPhone;}
     const location = await resolveLocation(db, data);
 
     const created = await db.one(
@@ -267,6 +290,7 @@ router.patch(
       vehicle: data.vehicle,
       plate: data.plate,
       work_type: data.workType,
+      merged_work_types: data.workType && data.workType !== current.work_type ? JSON.stringify([data.workType]) : undefined,
       is_active: typeof data.isActive === 'boolean' ? data.isActive : undefined,
       notes: 'notes' in req.body ? data.notes : undefined,
       ...location,

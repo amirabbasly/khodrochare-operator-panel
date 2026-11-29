@@ -45,6 +45,11 @@ const LOAD_TYPE_LABELS = {
 function publicRescuer(row) {
   if (!row) return null;
   return {
+    appUserId: row.app_user_id || null,
+    appVerificationStatus: row.verification_status || null,
+    appVerified: row.verification_status === 'APPROVED',
+    appCity: row.activity_city || null, appDistrict: row.activity_district || null,
+    appSyncedAt: row.synced_at || null,
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
@@ -56,6 +61,7 @@ function publicRescuer(row) {
     zoneName: row.zone_name || null,
     cityId: row.city_id,
     cityName: row.city_name || null,
+    workTypes: row.merged_work_types ? JSON.parse(row.merged_work_types) : [row.work_type],
     workType: row.work_type,
     workTypeLabel: WORK_TYPE_LABELS[row.work_type] || row.work_type,
     isSpecial: row.work_type === 'garage',

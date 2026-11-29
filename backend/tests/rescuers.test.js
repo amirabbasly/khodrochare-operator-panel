@@ -25,10 +25,11 @@ test.after(async () => {
   await shutdown();
 });
 
+let phoneSequence=34450;
 const validRescuer = () => ({
   firstName: 'کامبیز',
   lastName: 'تست‌زاده',
-  phone: '09123334455',
+  phone: '091233'+(++phoneSequence),
   vehicle: 'نیسان زامیاد',
   plate: '۱۲الف۳۴۵-۱۱',
   zoneId,
@@ -122,7 +123,7 @@ test('امدادگر دارای بار قابل حذف نیست و مدیر می
     .set('Authorization', `Bearer ${operatorToken}`)
     .send({
       vehicleName: 'سمند',
-      customerPhone: '09121112233',
+      confirmExistingCustomer: true, customerPhone: '09121112233',
       carProblem: 'پنچری',
       customerName: 'آزمون حذف',
       rescuerId: created.body.item.id,

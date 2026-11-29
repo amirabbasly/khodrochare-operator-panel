@@ -31,7 +31,7 @@ test.after(async () => {
 
 const validPayload = () => ({
   vehicleName: 'پژو ۲۰۶',
-  customerPhone: '09121234567',
+  confirmExistingCustomer: true, customerPhone: '09121234567',
   carProblem: 'روشن نشدن خودرو',
   customerName: 'محمود تستی',
   rescuerId,
@@ -61,7 +61,7 @@ test('شماره تماس نامعتبر رد می‌شود', async () => {
   const response = await request(app)
     .post('/api/loads')
     .set('Authorization', `Bearer ${operatorToken}`)
-    .send({ ...validPayload(), customerPhone: '12345' });
+    .send({ ...validPayload(), confirmExistingCustomer: true, customerPhone: '12345' });
 
   assert.equal(response.status, 400);
   assert.equal(response.body.error.code, 'VALIDATION_ERROR');

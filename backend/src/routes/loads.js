@@ -255,6 +255,7 @@ router.get(
 
 const createSchema = z
   .object({
+    confirmExistingCustomer: z.boolean().optional().default(false),
     loadDate: dateStr.optional(),
     vehicleName: text(120).min(1, 'نام خودرو را وارد کنید.'),
     customerPhone: phone,
@@ -315,6 +316,8 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = parse(createSchema, req.body);
     const db = await getDb();
+    const existing=await db.one('SELECT id FROM loads WHERE customer_phone=$1 LIMIT 1',[data.customerPhone]);
+    if(existing&&!data.confirmExistingCustomer)throw new ApiError(409,'این مشتری قدیمی است؛ آیا مایل به ثبت مجدد رکورد هستید؟','DUPLICATE_CUSTOMER',[{field:'duplicateCustomer',message:'confirm'}]);
     const loadDate = data.loadDate || todayStr();
 
     await assertDayOpen(db, loadDate);

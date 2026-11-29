@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { WORK_TYPES, WORK_TYPE_MAP } from '@/lib/constants';
 import { faDate, faDateShort, faNumber, initials } from '@/lib/format';
 import { formatAmount } from '@/lib/money';
-import SuperAppWorkspace from '@/components/SuperAppWorkspace';
+import LinkedDriverAccount from '@/components/LinkedDriverAccount';
 import RescuerFormModal from '@/components/RescuerFormModal';
 import {
   Badge,
@@ -128,6 +128,8 @@ function PanelRescuers() {
     }
   };
 
+  const [review,setReview]=useState(null);
+  async function synchronize(){setBusy(true);try{const value=await api.post('/rescuers/merge-duplicates',{});toast.success(`${value.message} ادغام: ${value.merged}، جدید: ${value.created}، متصل: ${value.linked}`);await load();}catch(e){toast.error(e.message);}finally{setBusy(false);}}
   const summary = data?.summary;
 
   return (
@@ -139,7 +141,7 @@ function PanelRescuers() {
             اطلاعات خودرو، محدوده‌ی فعالیت و نوع خدمت امدادگران — جست‌وجو با نام، شهر یا پلاک
           </p>
         </div>
-        <div className="page-actions">
+        <div className="page-actions">{isAdmin&&<button className="btn btn-outline" disabled={busy} onClick={synchronize}>یکپارچه‌سازی و حذف تکراری‌ها</button>}
           <button
             type="button"
             className="btn btn-primary"
@@ -172,6 +174,7 @@ function PanelRescuers() {
         />
       </div>
 
+      {data?.appStatusStale&&<p role="status">ارتباط با اپلیکیشن برقرار نیست؛ وضعیت احراز بر اساس آخرین همگام‌سازی نمایش داده می‌شود.</p>}
       <Card bodyClassName="tight">
         <div className="toolbar">
           <SearchInput
@@ -242,11 +245,11 @@ function PanelRescuers() {
               <table className="data">
                 <thead>
                   <tr>
-                    <th>امدادگر</th>
+                    <th>احراز اپلیکیشن</th><th>امدادگر</th>
                     <th>خودرو / پلاک</th>
                     <th>محدوده / شهر</th>
                     <th>نوع کار</th>
-                    <th>بارها</th>
+                    <th>بارها</th><th>صورت‌حساب</th>
                     <th>وضعیت</th>
                     <th style={{ textAlign: 'left' }}>عملیات</th>
                   </tr>
@@ -255,7 +258,7 @@ function PanelRescuers() {
                   {data.items.map((item) => {
                     const workType = WORK_TYPE_MAP[item.workType] || {};
                     return (
-                      <tr key={item.id}>
+                      <tr key={item.id}><td>{item.appUserId?<button className="btn btn-outline btn-sm" title={item.appSyncedAt?`آخرین همگام‌سازی: ${faDate(item.appSyncedAt)}`:undefined} onClick={()=>setReview(item.appUserId)}>{item.appVerified?'تأیید شده':item.appVerificationStatus==='NEEDS_CORRECTION'?'نیازمند اصلاح':'در انتظار احراز'}</button>:'حساب اپلیکیشن ندارد'}</td>
                         <td>
                           <div className="person">
                             <span className={`avatar ${item.workType === 'garage' ? 'purple' : 'green'}`}>
@@ -276,8 +279,8 @@ function PanelRescuers() {
                           </span>
                         </td>
                         <td>
-                          <span className="strong">{item.zoneName || '—'}</span>
-                          <span className="sub">{item.cityName || 'بدون شهر'}</span>
+                          <span className="strong">{item.appDistrict || item.zoneName || '—'}</span>
+                          <span className="sub">{item.appCity || item.cityName || 'بدون شهر'}</span>
                         </td>
                         <td>
                           <Badge tone={item.workType === 'garage' ? 'purple' : 'brand'}>
@@ -314,7 +317,7 @@ function PanelRescuers() {
                           </Badge>
                         </td>
                         <td>
-                          <div className="cell-actions">
+                          <div className="cell-actions">{item.appUserId&&<button className="btn btn-outline btn-sm" onClick={()=>setReview(item.appUserId)}>مدیریت حساب و فعالیت</button>}
                             <button type="button" className="btn btn-icon" title="جزئیات" onClick={() => openDetails(item)}>
                               👁
                             </button>
@@ -527,6 +530,7 @@ function PanelRescuers() {
         ) : null}
       </Modal>
 
+      <Modal open={Boolean(review)} title="حساب و احراز اپلیکیشن امدادگر" onClose={()=>setReview(null)}>{review&&<LinkedDriverAccount userId={review} onChanged={load} onDeleted={()=>{setReview(null);load();}}/>}</Modal>
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="حذف امدادگر"
@@ -545,11 +549,4 @@ function PanelRescuers() {
 }
 
 
-export default function RescuersPage() {
-  return <>
-    <PanelRescuers />
-    <section aria-label="حساب‌های امدادگران اپلیکیشن" style={{marginTop:32}}>
-      <SuperAppWorkspace accountsOnly accountRole="DRIVER" />
-    </section>
-  </>;
-}
+export default function RescuersPage() { return <PanelRescuers />; }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import SalesFunnel from '@/components/SalesFunnel';
 import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api';
 import { addDaysISO, faDateWithWeekday, faNumber, faPercent, todayISO } from '@/lib/format';
@@ -66,7 +67,7 @@ export default function DashboardPage() {
   const today = data?.today;
   const followUpTotal = (totals?.followUpDone || 0) + (totals?.followUpNotDone || 0);
 
-  const cityBars = (data?.cities || []).slice(0, 8).map((city) => ({
+  const cityBars = (data?.cities || []).slice(0, 10).map((city) => ({
     key: city.id,
     label: city.name,
     tag: city.zoneName,
@@ -74,20 +75,20 @@ export default function DashboardPage() {
     suffix: `تایید ${faNumber(city.confirmed)} · کنسل ${faNumber(city.cancelled)}`,
   }));
 
-  const zoneBars = (data?.zones || []).map((zone) => ({
+  const zoneBars = (data?.zones || []).slice(0,10).map((zone) => ({
     key: zone.id,
     label: zone.name,
     value: zone.total,
     suffix: `تایید ${faNumber(zone.confirmed)} · کنسل ${faNumber(zone.cancelled)}`,
   }));
 
-  const cancelBars = (data?.cancelReasons || []).slice(0, 7).map((item) => ({
+  const cancelBars = (data?.cancelReasons || []).slice(0, 10).map((item) => ({
     key: item.reason,
     label: item.reason,
     value: item.total,
   }));
 
-  const problemBars = (data?.problems || []).slice(0, 7).map((item) => ({
+  const problemBars = (data?.problems || []).slice(0, 10).map((item) => ({
     key: item.problem,
     label: item.problem,
     value: item.total,
@@ -138,7 +139,8 @@ export default function DashboardPage() {
 
       {data ? (
         <>
-          <div className="stat-grid">
+          <SalesFunnel totals={totals}/>
+          <div className="stat-grid section-gap">
             <StatLink href="/loads?mode=range">
               <StatCard
                 label="کل بارهای بازه"
@@ -295,10 +297,10 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid grid-2 section-gap">
-            <Card title="بیشترین بار به تفکیک شهر" hint="شهرهایی که بیشترین درخواست را داشته‌اند">
+            <Card action={<Link className="btn btn-outline btn-sm" href={`/statistics?category=cities&from=${range.from}&to=${range.to}`}>مشاهده آمار کامل</Link>} title="بیشترین بار به تفکیک شهر" hint="شهرهایی که بیشترین درخواست را داشته‌اند">
               <BarList items={cityBars} valueLabel="بار" emptyText="در این بازه باری ثبت نشده است." />
             </Card>
-            <Card title="بیشترین بار به تفکیک محدوده" hint="محدوده‌های فعال در بازه‌ی انتخابی">
+            <Card action={<Link className="btn btn-outline btn-sm" href={`/statistics?category=zones&from=${range.from}&to=${range.to}`}>مشاهده آمار کامل</Link>} title="بیشترین بار به تفکیک محدوده" hint="محدوده‌های فعال در بازه‌ی انتخابی">
               <BarList
                 items={zoneBars}
                 tone="purple"
@@ -314,6 +316,7 @@ export default function DashboardPage() {
               hint="بر اساس تایید یا کنسلی"
               action={
                 <div className="btn-group">
+                  <Link className="btn btn-outline btn-sm" href={`/statistics?category=rescuers&from=${range.from}&to=${range.to}`}>مشاهده آمار کامل</Link>
                   <button
                     type="button"
                     className={rescuerTab === 'confirmed' ? 'active' : ''}
@@ -343,7 +346,7 @@ export default function DashboardPage() {
               />
             </Card>
 
-            <Card title="دلایل کنسلی" hint="پرتکرارترین دلایل ثبت‌شده">
+            <Card action={<Link className="btn btn-outline btn-sm" href={`/statistics?category=cancelReasons&from=${range.from}&to=${range.to}`}>مشاهده آمار کامل</Link>} title="دلایل کنسلی" hint="پرتکرارترین دلایل ثبت‌شده">
               {cancelBars.length ? (
                 <BarList items={cancelBars} tone="danger" valueLabel="مورد" />
               ) : (
@@ -351,7 +354,7 @@ export default function DashboardPage() {
               )}
             </Card>
 
-            <Card title="پرتکرارترین مشکلات خودرو" hint="بر اساس شرح مشکل امدادخواه">
+            <Card action={<Link className="btn btn-outline btn-sm" href={`/statistics?category=problems&from=${range.from}&to=${range.to}`}>مشاهده آمار کامل</Link>} title="پرتکرارترین مشکلات خودرو" hint="بر اساس شرح مشکل امدادخواه">
               {problemBars.length ? (
                 <BarList items={problemBars} tone="warning" valueLabel="مورد" />
               ) : (

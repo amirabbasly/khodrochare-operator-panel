@@ -2,6 +2,8 @@
    سامانه CRM امداد خودرو — استایل سراسری
    ========================================================== */
 
+.sales-funnel{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:0;margin:12px 0}.sales-funnel li>div:first-child{display:flex;justify-content:space-between;gap:8px}.sales-funnel b{color:var(--brand,#e66c21)}.sales-funnel small{color:var(--muted,#64748b)}.funnel-track{height:16px;background:#fff0e3;border-radius:8px;margin:14px 0;overflow:hidden}.funnel-track span{display:block;height:100%;background:#ea742b;border-radius:8px;min-width:0}.dispatch-candidates{display:grid;gap:12px;margin:16px 0}.dispatch-candidates article{display:flex;justify-content:space-between;align-items:center;gap:16px;border:1px solid var(--border,#e2e8f0);border-radius:14px;padding:16px}.dispatch-stars{color:#b76c00;letter-spacing:2px}@media(max-width:680px){.sales-funnel{grid-template-columns:1fr 1fr}.dispatch-candidates article{align-items:stretch;flex-direction:column}}
+
 @font-face {
   font-family: 'Vazirmatn';
   src: url('/fonts/Vazirmatn-Regular.woff2') format('woff2');

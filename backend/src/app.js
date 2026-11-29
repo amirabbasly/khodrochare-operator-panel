@@ -62,6 +62,7 @@ function createApp() {
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/users', require('./routes/users'));
   app.use('/api/rescuers', require('./routes/rescuers'));
+  app.use('/api/dispatch', require('./routes/dispatch'));
   app.use('/api/loads', require('./routes/loads'));
   app.use('/api/days', require('./routes/days'));
   app.use('/api/stats', require('./routes/stats'));

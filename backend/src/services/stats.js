@@ -39,6 +39,8 @@ async function loadLookups(db) {
 async function loadTotals(db, from, to) {
   const row = await db.one(
     `SELECT ${STATUS_SUM},
+            SUM(CASE WHEN status='confirmed' AND follow_up='done' THEN 1 ELSE 0 END)::int AS completed,
+            SUM(CASE WHEN status='confirmed' AND follow_up='done' AND is_paid THEN 1 ELSE 0 END)::int AS completed_paid,
             SUM(CASE WHEN follow_up = 'done' THEN 1 ELSE 0 END)::int AS follow_up_done,
             SUM(CASE WHEN follow_up = 'not_done' THEN 1 ELSE 0 END)::int AS follow_up_not_done
      FROM loads
@@ -47,6 +49,8 @@ async function loadTotals(db, from, to) {
   );
 
   return {
+    completed: num(row?.completed),
+    completedPaid: num(row?.completed_paid),
     loads: num(row?.total),
     confirmed: num(row?.confirmed),
     cancelled: num(row?.cancelled),
@@ -253,7 +257,7 @@ async function cancelReasons(db, from, to) {
     .sort((a, b) => b.total - a.total);
 }
 
-async function topProblems(db, from, to, limit = 8) {
+async function topProblems(db, from, to, limit = Infinity) {
   const rows = await db.many(
     `SELECT car_problem, COUNT(*)::int AS total
      FROM loads
@@ -447,8 +451,8 @@ async function buildOverview(db, { from, to }) {
     financeSummary(db, from, to),
   ]);
 
-  const byConfirmed = [...rescuerRows].sort((a, b) => b.confirmed - a.confirmed).slice(0, 6);
-  const byCancelled = [...rescuerRows].sort((a, b) => b.cancelled - a.cancelled).slice(0, 6);
+  const byConfirmed = [...rescuerRows].sort((a, b) => b.confirmed - a.confirmed).slice(0, 10);
+  const byCancelled = [...rescuerRows].sort((a, b) => b.cancelled - a.cancelled).slice(0, 10);
 
   return {
     range: { from, to },
