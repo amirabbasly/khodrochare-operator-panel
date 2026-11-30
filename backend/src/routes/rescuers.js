@@ -174,15 +174,15 @@ router.post('/merge-duplicates',adminOnly,asyncHandler(async(req,res)=>{
 }));
 router.get('/suggestions',asyncHandler(async(req,res)=>{
  const query=parse(z.object({cityName:z.string().trim().min(1).max(100),zoneName:z.string().trim().max(100).default(''),address:z.string().trim().max(500).default(''),loadType:z.enum(['transport','onsite_repair','garage_dispatch']).default('transport')}),req.query),db=await getDb();
- const local=await db.many(`SELECT r.id,r.phone,r.is_active,COALESCE(busy.busy_count,0) AS busy_count FROM rescuers r LEFT JOIN (SELECT rescuer_id,COUNT(*)::int AS busy_count FROM loads WHERE status <> 'cancelled' AND follow_up <> 'done' GROUP BY rescuer_id) busy ON busy.rescuer_id=r.id ORDER BY r.id`);
+ const local=await db.many('SELECT id,phone FROM rescuers ORDER BY id');
  const groups=new Map(),normalize=require('../services/rescuerMerge').normalizePhone;
  for(const row of local){const phone=normalize(row.phone);if(!phone)continue;const group=groups.get(phone)||[];group.push(row);groups.set(phone,group);}
  const items=[];let origin=null,page=1;
  while(true){const params=new URLSearchParams({...query,page:String(page)});const value=await require('../services/superAppClient').callOperator(req.user,'/driver-suggestions?'+params);origin=value.origin;
-  for(const item of value.items){const matching=groups.get(normalize(item.phone))||[];if(matching.some(row=>!row.is_active||Number(row.busy_count)>0))continue;items.push({...item,id:matching[0]?.id||item.id});}
+  for(const item of value.items){const matching=groups.get(normalize(item.phone))||[];items.push({...item,id:matching[0]?.id||item.id});}
   if(items.length>=20||page>=value.pagination.totalPages)break;page++;
  }
- items.sort((a,b)=>b.priority-a.priority||(b.rating??-1)-(a.rating??-1));
+ items.sort((a,b)=>b.priority-a.priority||(a.proximityRank??99)-(b.proximityRank??99)||(b.rating??-1)-(a.rating??-1));
  res.json({origin:origin?{...origin,city:query.cityName}:null,items:items.slice(0,20),source:'application'});
 }));
 router.post('/application-select',asyncHandler(async(req,res)=>{
