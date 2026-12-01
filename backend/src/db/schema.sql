@@ -37,6 +37,18 @@ CREATE TABLE IF NOT EXISTS cities (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS partner_locations (
+ id SERIAL PRIMARY KEY,
+ kind VARCHAR(30) NOT NULL CHECK(kind IN ('PARTS_DEALER','WORKSHOP')),
+ name VARCHAR(150) NOT NULL,contact_name VARCHAR(120),phone VARCHAR(11),landline VARCHAR(11),
+ province VARCHAR(80),city VARCHAR(80) NOT NULL,district VARCHAR(100),address TEXT NOT NULL,
+ license_number VARCHAR(100),services TEXT,notes TEXT,is_active BOOLEAN NOT NULL DEFAULT TRUE,
+ search_text TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 0,
+ created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_partner_locations_kind_city ON partner_locations(kind,city,is_active);
+
 CREATE TABLE IF NOT EXISTS rescuers (
   id          SERIAL PRIMARY KEY,
   first_name  VARCHAR(80) NOT NULL,

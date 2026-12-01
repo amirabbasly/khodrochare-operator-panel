@@ -61,6 +61,7 @@ export const NAV_ITEMS = [
     description: 'اطلاعات امدادگران',
     roles: ['admin', 'operator'],
   },
+  { href:'/partners',label:'نمایندگی‌ها و تعمیرگاه‌ها',icon:'▦',description:'نمایندگی‌های مجاز قطعات و تعمیرگاه‌های خودروچاره',roles:['admin','operator'] },
   {
     href: '/operators',
     label: 'اپراتورها',
