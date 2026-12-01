@@ -8,9 +8,9 @@ const router=express.Router();
 router.use(authRequired,requireRole('admin','operator'));
 const uuid='[a-f0-9-]{36}';
 const allowed={
- GET:new RegExp(`^/(showrooms(?:/${uuid}/listings)?|imports|requests(?:/${uuid}(?:/locations)?)?|users(?:/${uuid})?|receipts(?:/${uuid})?|driver-verifications(?:/${uuid}(?:/documents/${uuid})?)?|listings)$`),
- POST:new RegExp(`^/(showrooms/${uuid}/photos(?:/${uuid}/delete)?|requests/${uuid}/(confirm|assign|locations)|users/${uuid}/(password|delete)|listings/${uuid}/(review|delete)|receipts/${uuid}/review|driver-verifications/${uuid}/review)$`),
- PATCH:new RegExp(`^/(listings/${uuid}|showrooms/${uuid}(?:/gold)?|showroom-accounts/${uuid}|users/${uuid}/active|driver-verifications/${uuid}/profile)$`),
+ GET:new RegExp(`^/(showrooms(?:/${uuid}/listings)?|imports|withdrawals|requests(?:/${uuid}(?:/locations)?)?|users(?:/${uuid})?|receipts(?:/${uuid})?|driver-verifications(?:/${uuid}(?:/documents/${uuid})?)?|listings)$`),
+ POST:new RegExp(`^/(showrooms/${uuid}/photos(?:/${uuid}/delete)?|requests/${uuid}/(confirm|assign|locations)|users/${uuid}/(password|delete)|listings/${uuid}/(review|delete)|withdrawals/${uuid}/review|receipts/${uuid}/review|driver-verifications/${uuid}/review)$`),
+ PATCH:new RegExp(`^/(listings/${uuid}|showrooms/${uuid}(?:/gold)?|showroom-accounts/${uuid}|users/${uuid}/active|driver-verifications/${uuid}/documents/${uuid}/kind|driver-verifications/${uuid}/profile)$`),
 };
 router.use(asyncHandler(async(req,res)=>{
  if(!allowed[req.method]?.test(req.path))throw new ApiError(405,'این عملیات در پنل مجاز نیست.');

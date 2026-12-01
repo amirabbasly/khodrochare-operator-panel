@@ -109,8 +109,9 @@ function createPgPool() {
 
 async function createPgmemPool() {
   // فقط برای دمو/تست بدون PostgreSQL — در production استفاده نمی‌شود
-  const { newDb } = require('pg-mem');
+  const { newDb,DataType } = require('pg-mem');
   const memory = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
+  memory.public.registerFunction({name:'replace',args:[DataType.text,DataType.text,DataType.text],returns:DataType.text,implementation:(value,from,to)=>from?value.split(from).join(to):value});
   const { Pool } = memory.adapters.createPg();
   return new Pool();
 }

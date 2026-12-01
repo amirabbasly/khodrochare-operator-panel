@@ -10,6 +10,7 @@ import AmountInput from '@/components/AmountInput';
 import { LOAD_TYPES, formatAmount, previewCommission } from '@/lib/money';
 import { useToast } from '@/components/ToastProvider';
 import SuggestedRescuers from './SuggestedRescuers';
+import RescuerSearch from './RescuerSearch';
 
 const emptyForm = {
   loadDate: todayISO(),
@@ -33,7 +34,7 @@ const emptyForm = {
   isPaid: false,
 };
 
-export default function LoadFormModal({ open, onClose, onSaved, zones = [], rescuers = [], initial = null }) {
+export default function LoadFormModal({ open, onClose, onSaved, zones = [], initial = null }) {
   const toast = useToast();
   const [form, setForm] = useState(emptyForm);
   const [manualRescuer, setManualRescuer] = useState(false);
@@ -51,7 +52,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
     setFormError('');
 
     if (initial) {
-      const hasKnownRescuer = rescuers.some((item) => Number(item.id) === Number(initial.rescuerId));
+      const hasKnownRescuer = Boolean(initial.rescuerId);
       setManualRescuer(!hasKnownRescuer);
       setForm({
         loadDate: initial.loadDate || todayISO(),
@@ -77,7 +78,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
       setManualRescuer(false);
       setForm({ ...emptyForm, loadDate: todayISO() });
     }
-  }, [open, initial, rescuers]);
+  }, [open, initial]);
 
   const citySuggestions = useMemo(
     () => zones.flatMap((zone) => zone.cities.map((city) => city.name)),
@@ -89,7 +90,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
   const commission = previewCommission(form.amountReceived, form.loadType);
 
   const update = (key, value) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => ({ ...current, [key]: value,...(key==='cityName'?{rescuerId:'',rescuerName:''}:{}) }));
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
   };
 
@@ -292,28 +293,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
               onChange={(event) => update('rescuerName', event.target.value)}
             />
           ) : (
-            <select
-              value={form.rescuerId}
-              onChange={(event) => {
-                if (event.target.value === '__manual__') {
-                  setManualRescuer(true);
-                  update('rescuerId', '');
-                } else {
-                  update('rescuerId', event.target.value);
-                }
-              }}
-            >
-              <option value="">— انتخاب امدادگر —</option>
-              {rescuers.map((rescuer) => (
-                <option key={rescuer.id} value={rescuer.id}>
-                  {rescuer.fullName}
-                  {rescuer.cityName ? ` — ${rescuer.cityName}` : ''}
-                  {rescuer.workType === 'garage' ? ' ⭐' : ''}
-                  {rescuer.isActive === false ? ' (غیرفعال)' : ''}
-                </option>
-              ))}
-              <option value="__manual__">➕ امدادگر خارج از فهرست (ورود دستی)</option>
-            </select>
+            <RescuerSearch cityName={form.cityName} value={form.rescuerId} selectedName={form.rescuerName||initial?.rescuerName} onSelect={item=>setForm(old=>({...old,rescuerId:item?String(item.id):'',rescuerName:item?.fullName||''}))} onManual={()=>{setManualRescuer(true);update('rescuerId','');}}/>
           )}
           {manualRescuer ? (
             <button

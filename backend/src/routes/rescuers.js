@@ -113,6 +113,7 @@ router.get(
 
     if (req.query.zoneId) where.add('r.zone_id = ?', Number(req.query.zoneId));
     if (req.query.cityId) where.add('r.city_id = ?', Number(req.query.cityId));
+    if(req.query.cityName)where.add(require('../services/dispatchDirectory').citySql+' = ?',require('../services/dispatchDirectory').cityKey(req.query.cityName));
     if (req.query.workType) where.add('r.work_type = ?', String(req.query.workType));
     if (req.query.isActive === 'true') where.raw('r.is_active = TRUE');
     if (req.query.isActive === 'false') where.raw('r.is_active = FALSE');
@@ -124,6 +125,7 @@ router.get(
     const total = Number(
       await db.scalar(
         `SELECT COUNT(*)::int AS count FROM rescuers r
+         LEFT JOIN rescuer_app_links al ON al.rescuer_id=r.id
          LEFT JOIN zones z ON z.id = r.zone_id
          LEFT JOIN cities c ON c.id = r.city_id
          ${where.sql}`,
@@ -143,6 +145,7 @@ router.get(
               SUM(CASE WHEN r.is_active THEN 1 ELSE 0 END)::int AS active,
               SUM(CASE WHEN r.work_type = 'garage' THEN 1 ELSE 0 END)::int AS garages
        FROM rescuers r
+       LEFT JOIN rescuer_app_links al ON al.rescuer_id=r.id
        LEFT JOIN zones z ON z.id = r.zone_id
        LEFT JOIN cities c ON c.id = r.city_id
        ${where.sql}`,
@@ -173,17 +176,7 @@ router.post('/merge-duplicates',adminOnly,asyncHandler(async(req,res)=>{
  const result=await require('../services/rescuerMerge').mergeRescuers(await getDb(),drivers,req.user);res.json({...result,message:'یکپارچه‌سازی امدادگران با حفظ سوابق انجام شد.'});
 }));
 router.get('/suggestions',asyncHandler(async(req,res)=>{
- const query=parse(z.object({cityName:z.string().trim().min(1).max(100),zoneName:z.string().trim().max(100).default(''),address:z.string().trim().max(500).default(''),loadType:z.enum(['transport','onsite_repair','garage_dispatch']).default('transport')}),req.query),db=await getDb();
- const local=await db.many('SELECT id,phone FROM rescuers ORDER BY id');
- const groups=new Map(),normalize=require('../services/rescuerMerge').normalizePhone;
- for(const row of local){const phone=normalize(row.phone);if(!phone)continue;const group=groups.get(phone)||[];group.push(row);groups.set(phone,group);}
- const items=[];let origin=null,page=1;
- while(true){const params=new URLSearchParams({...query,page:String(page)});const value=await require('../services/superAppClient').callOperator(req.user,'/driver-suggestions?'+params);origin=value.origin;
-  for(const item of value.items){const matching=groups.get(normalize(item.phone))||[];items.push({...item,id:matching[0]?.id||item.id});}
-  if(items.length>=20||page>=value.pagination.totalPages)break;page++;
- }
- items.sort((a,b)=>b.priority-a.priority||(a.proximityRank??99)-(b.proximityRank??99)||(b.rating??-1)-(a.rating??-1));
- res.json({origin:origin?{...origin,city:query.cityName}:null,items:items.slice(0,20),source:'application'});
+ const result=await require('../services/dispatchDirectory').suggest(await getDb(),req.user,req.query);res.json(result);
 }));
 router.post('/application-select',asyncHandler(async(req,res)=>{
  const {appUserId}=parse(z.object({appUserId:z.string().uuid()}),req.body);
@@ -331,19 +324,7 @@ router.delete(
     const rescuerId = Number(req.params.id);
     const db = await getDb();
 
-    const rescuer = await db.one('SELECT id FROM rescuers WHERE id = $1', [rescuerId]);
-    if (!rescuer) throw ApiError.notFound('امدادگر مورد نظر پیدا نشد.');
-
-    const loadCount = Number(
-      await db.scalar('SELECT COUNT(*)::int AS count FROM loads WHERE rescuer_id = $1', [rescuerId])
-    );
-    if (loadCount > 0) {
-      throw ApiError.conflict(
-        'این امدادگر در بارهای ثبت‌شده استفاده شده است و قابل حذف نیست؛ می‌توانید او را غیرفعال کنید.'
-      );
-    }
-
-    await db.query('DELETE FROM rescuers WHERE id = $1', [rescuerId]);
+    await require('../services/deleteRescuer').deleteRescuer(db,rescuerId,req.user);
     res.json({ message: 'امدادگر حذف شد.' });
   })
 );
