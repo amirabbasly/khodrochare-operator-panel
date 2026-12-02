@@ -22,12 +22,12 @@ async function mergeRescuers(db,drivers,actor,{partial=false}={}){
    await tx.query('INSERT INTO rescuer_merge_audit(kept_id,removed_id,snapshot,actor_id) VALUES($1,$2,$3,$4)',[keep.id,duplicate.id,JSON.stringify(duplicate),actor.id]);
    await tx.query('UPDATE loads SET rescuer_id=$1 WHERE rescuer_id=$2',[keep.id,duplicate.id]);
    await tx.query('UPDATE rescuer_app_links SET rescuer_id=$1 WHERE rescuer_id=$2',[keep.id,duplicate.id]);
-   for(const field of ['vehicle','plate','zone_id','city_id'])if(!keep[field]&&duplicate[field])keep[field]=duplicate[field];
+   for(const field of ['vehicle','plate','zone_id','city_id','working_hours'])if(!keep[field]&&duplicate[field])keep[field]=duplicate[field];
    if(keep.work_type!==duplicate.work_type)keep.work_type=keep.work_type==='garage'||duplicate.work_type==='garage'?'garage':'both';
    if(duplicate.notes)keep.notes=[keep.notes,duplicate.notes].filter(Boolean).join('\n');
    await tx.query('DELETE FROM rescuers WHERE id=$1',[duplicate.id]);merged++;
   }
-  if(changed)await tx.query('UPDATE rescuers SET phone=$1,vehicle=$2,plate=$3,zone_id=$4,city_id=$5,notes=$6,work_type=$7,merged_work_types=$8,updated_at=NOW() WHERE id=$9',[phone,keep.vehicle,keep.plate,keep.zone_id,keep.city_id,keep.notes,keep.work_type,JSON.stringify([...workTypes]),keep.id]);
+  if(changed)await tx.query('UPDATE rescuers SET working_hours=$10,phone=$1,vehicle=$2,plate=$3,zone_id=$4,city_id=$5,notes=$6,work_type=$7,merged_work_types=$8,updated_at=NOW() WHERE id=$9',[phone,keep.vehicle,keep.plate,keep.zone_id,keep.city_id,keep.notes,keep.work_type,JSON.stringify([...workTypes]),keep.id,keep.working_hours||null]);
   if(driver){if(partial)await tx.query('DELETE FROM rescuer_app_links WHERE rescuer_id=$1',[keep.id]);links.push([driver.id,keep.id,driver.verificationStatus,driver.activityCity||null,driver.activityDistrict||null,driver.isActive]);linked++;}
   if(changed)await rebuildRescuerSearchText(tx,keep.id);
  }

@@ -45,6 +45,7 @@ const LOAD_TYPE_LABELS = {
 function publicRescuer(row) {
   if (!row) return null;
   return {
+    workingHours: require('../services/workingHours').decodeHours(row.working_hours),
     appUserId: row.app_user_id || null,
     appVerificationStatus: row.verification_status || null,
     appVerified: row.verification_status === 'APPROVED',

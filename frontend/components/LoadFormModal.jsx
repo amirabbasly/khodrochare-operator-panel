@@ -10,6 +10,7 @@ import AmountInput from '@/components/AmountInput';
 import { LOAD_TYPES, formatAmount, previewCommission } from '@/lib/money';
 import { useToast } from '@/components/ToastProvider';
 import SuggestedRescuers from './SuggestedRescuers';
+import SuggestedWorkshops from './SuggestedWorkshops';
 import RescuerSearch from './RescuerSearch';
 
 const emptyForm = {
@@ -320,6 +321,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
           />
         </Field>
 
+        {form.loadType==='garage_dispatch'&&<SuggestedWorkshops form={form}/>}
         <Field label="توضیحات / علت کنسلی" error={fieldErrors.description} className="full">
           <textarea
             placeholder="علت کنسلی بار یا توضیح تکمیلی درباره‌ی درخواست…"

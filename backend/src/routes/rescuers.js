@@ -31,7 +31,7 @@ router.use(authRequired);
 const RESCUER_SELECT = `
   al.app_user_id, al.verification_status, al.activity_city, al.activity_district, al.synced_at,
   r.id, r.first_name, r.last_name, r.phone, r.vehicle, r.plate,
-  r.zone_id, r.city_id, r.work_type, r.merged_work_types, r.is_active, r.notes, r.created_at, r.updated_at,
+  r.zone_id, r.city_id, r.work_type, r.merged_work_types, r.is_active, r.working_hours, r.notes, r.created_at, r.updated_at,
   z.name AS zone_name,
   c.name AS city_name,
   COALESCE(s.total_loads, 0)     AS total_loads,
@@ -65,6 +65,7 @@ const RESCUER_FROM = `
 `;
 
 const baseSchema = z.object({
+  workingHours: require('../services/workingHours').workingHoursSchema,
   firstName: text(80).min(1, 'نام امدادگر را وارد کنید.'),
   lastName: text(80).min(1, 'نام خانوادگی امدادگر را وارد کنید.'),
   phone: optionalPhone,
@@ -243,8 +244,8 @@ router.post(
 
     const created = await db.one(
       `INSERT INTO rescuers
-        (first_name, last_name, phone, vehicle, plate, zone_id, city_id, work_type, is_active, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        (first_name, last_name, phone, vehicle, plate, zone_id, city_id, work_type, is_active, notes, working_hours)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING id`,
       [
         data.firstName,
@@ -257,6 +258,7 @@ router.post(
         data.workType,
         data.isActive !== false,
         data.notes,
+        data.workingHours ? JSON.stringify(data.workingHours) : null,
       ]
     );
 
@@ -292,6 +294,7 @@ router.patch(
     }
 
     const changes = buildUpdate({
+      working_hours: 'workingHours' in req.body ? (data.workingHours ? JSON.stringify(data.workingHours) : null) : undefined,
       first_name: data.firstName,
       last_name: data.lastName,
       phone: 'phone' in req.body ? data.phone : undefined,
