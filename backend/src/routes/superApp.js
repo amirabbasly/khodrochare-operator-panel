@@ -8,8 +8,9 @@ const router=express.Router();
 router.use(authRequired,requireRole('admin','operator'));
 const uuid='[a-f0-9-]{36}';
 const allowed={
- GET:new RegExp(`^/(showrooms(?:/${uuid}/listings)?|imports|withdrawals|requests(?:/${uuid}(?:/locations)?)?|users(?:/${uuid})?|receipts(?:/${uuid})?|driver-verifications(?:/${uuid}(?:/documents/${uuid})?)?|listings)$`),
- POST:new RegExp(`^/(showrooms/${uuid}/photos(?:/${uuid}/delete)?|requests/${uuid}/(confirm|assign|locations)|users/${uuid}/(password|delete)|listings/${uuid}/(review|delete)|withdrawals/${uuid}/review|receipts/${uuid}/review|driver-verifications/${uuid}/review)$`),
+ GET:new RegExp(`^/(entry-fees|showrooms(?:/${uuid}/listings)?|imports|withdrawals|requests(?:/${uuid}(?:/locations)?)?|users(?:/${uuid})?|receipts(?:/${uuid})?|driver-verifications(?:/${uuid}(?:/documents/${uuid})?)?|listings)$`),
+ POST:new RegExp(`^/(showrooms/${uuid}/photos(?:/${uuid}/delete)?|requests/${uuid}/(confirm|assign|locations|no-agreement)|users/${uuid}/(password|delete)|listings/${uuid}/(review|delete)|withdrawals/${uuid}/review|receipts/${uuid}/review|driver-verifications/${uuid}/review)$`),
+ PUT:/^\/entry-fees\/(REPAIR|TOWING|MOBILE_CARWASH|PERIODIC_SERVICE|INSPECTION)$/,
  PATCH:new RegExp(`^/(listings/${uuid}|showrooms/${uuid}(?:/gold)?|showroom-accounts/${uuid}|users/${uuid}/active|driver-verifications/${uuid}/documents/${uuid}/kind|driver-verifications/${uuid}/profile)$`),
 };
 router.use(asyncHandler(async(req,res)=>{
