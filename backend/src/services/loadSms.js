@@ -43,4 +43,17 @@ function createLoadSmsWorker(db,{settings=config.loadSms,send}={}){
   }finally{running=false;}
  };
 }
-module.exports={mobile,messages,enqueueLoadSms,createLoadSmsWorker};
+async function loadSmsStatuses(db,loads,settings=config.loadSms){
+ const summaries=new Map();if(!loads.length)return summaries;
+ const rows=await db.many(`SELECT load_id,recipient_role,phone,status,provider_id,error_code,updated_at,created_at FROM load_sms_outbox WHERE load_id IN (${loads.map((_,i)=>'$'+(i+1)).join(',')}) ORDER BY id DESC`,loads.map(load=>load.id));
+ for(const load of loads){
+  const result={};for(const role of ['customer','driver']){
+   const phone=mobile(role==='customer'?load.customer_phone:load.rescuer_phone),row=rows.find(item=>item.load_id===load.id&&item.recipient_role===role&&item.phone===phone);
+   let status=row?.status||(phone?'NOT_QUEUED':'NO_NUMBER');
+   if(status==='PENDING'&&Date.now()-Date.parse(row.created_at)>86400000)status='SKIPPED';
+   else if(status==='PENDING'&&(!settings.enabled||!settings.key))status='NOT_CONFIGURED';
+   result[role]={status,phone,updatedAt:row?.updated_at||null,providerId:row?.provider_id||null,errorCode:row?.error_code||null};
+  }summaries.set(load.id,result);
+ }return summaries;
+}
+module.exports={mobile,messages,enqueueLoadSms,createLoadSmsWorker,loadSmsStatuses};

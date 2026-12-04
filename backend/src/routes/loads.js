@@ -36,7 +36,7 @@ router.use(authRequired);
 
 const LOAD_SELECT = `
   l.id, l.load_date, l.vehicle_name, l.customer_phone, l.car_problem, l.customer_name,
-  l.rescuer_id, l.rescuer_name, l.address, l.description,
+  l.rescuer_id, l.rescuer_name, r.phone AS rescuer_phone, l.address, l.description,
   l.zone_id, z.name AS zone_name, l.city_id, c.name AS city_name,
   l.status, l.cancel_reason, l.follow_up, l.created_by,
   u.username AS created_by_username,
@@ -60,7 +60,9 @@ const LOAD_FROM = `
 
 async function fetchLoad(db, id) {
   const row = await db.one(`SELECT ${LOAD_SELECT} ${LOAD_FROM} WHERE l.id = $1`, [id]);
-  return row ? publicLoad(row) : null;
+  if(!row)return null;
+  const statuses=await require('../services/loadSms').loadSmsStatuses(db,[row]);
+  return {...publicLoad(row),sms:statuses.get(row.id)};
 }
 
 function buildFilters(query) {
@@ -144,8 +146,9 @@ router.get(
       ? await db.one('SELECT day FROM day_closures WHERE day = $1::date', [req.query.date])
       : null;
 
+    const sms=await require('../services/loadSms').loadSmsStatuses(db,rows);
     res.json({
-      items: rows.map(publicLoad),
+      items: rows.map(row=>({...publicLoad(row),sms:sms.get(row.id)})),
       pagination: paginationMeta({ page, limit, total }),
       summary: {
         total: Number(summaryRow?.total || 0),

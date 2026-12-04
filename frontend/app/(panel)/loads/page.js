@@ -11,6 +11,7 @@ import { LOAD_TYPES, LOAD_TYPE_MAP, formatAmount } from '@/lib/money';
 import JalaliDateInput from '@/components/JalaliDateInput';
 import Link from 'next/link';
 import LoadFormModal from '@/components/LoadFormModal';
+import LoadSmsStatus,{LoadSmsBadge} from '@/components/LoadSmsStatus';
 import {
   Badge,
   Card,
@@ -56,6 +57,8 @@ export default function LoadsPage() {
   const [error, setError] = useState('');
   const [zones, setZones] = useState([]);
   const [rescuers, setRescuers] = useState([]);
+  const [smsTarget,setSmsTarget]=useState(null);
+  const smsUpdated=useCallback(item=>setData(current=>current?{...current,items:current.items.map(row=>row.id===item.id?{...row,sms:item.sms}:row)}:current),[]);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
@@ -495,6 +498,7 @@ export default function LoadsPage() {
                           <a className="customer-phone" href={`tel:${item.customerPhone}`} dir="ltr">
                             {item.customerPhone}
                           </a>
+                          <LoadSmsBadge value={item.sms?.customer} recipient="امدادخواه" onClick={()=>setSmsTarget(item)}/>
                         </td>
                         <td>
                           <span className="strong">{item.cityName || '—'}</span>
@@ -506,6 +510,7 @@ export default function LoadsPage() {
                         </td>
                         <td>
                           <span className="strong">{item.rescuerName || '—'}</span>
+                          <LoadSmsBadge value={item.sms?.driver} recipient="امدادگر" onClick={()=>setSmsTarget(item)}/>
                           {item.address ? <span className="sub">{item.address}</span> : null}
                         </td>
                         <td className="money-cell">
@@ -646,6 +651,7 @@ export default function LoadsPage() {
         )}
       </Card>
 
+      {smsTarget&&<LoadSmsStatus key={smsTarget.id} load={smsTarget} onClose={()=>setSmsTarget(null)} onUpdated={smsUpdated}/>}
       <LoadFormModal
         open={formOpen}
         initial={editing}

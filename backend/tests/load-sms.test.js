@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {bootstrap,tokenFor,shutdown,request}=require('./helpers');
-const {enqueueLoadSms,createLoadSmsWorker,mobile,messages}=require('../src/services/loadSms');
+const {enqueueLoadSms,createLoadSmsWorker,mobile,messages,loadSmsStatuses}=require('../src/services/loadSms');
 let app,db,token,loadId,rescuerId;
 test.before(async()=>{({app,db}=await bootstrap());token=await tokenFor(app,'admin','admin12345','admin');rescuerId=(await db.one('SELECT id FROM rescuers LIMIT 1')).id;await db.query('UPDATE rescuers SET phone=$2 WHERE id=$1',[rescuerId,'09121112222']);});
 test.after(shutdown);
@@ -18,6 +18,9 @@ test('new-load HTTP saves two durable messages; edits and duplicate enqueue do n
  await enqueueLoadSms(db,loadId);await request(app).patch('/api/loads/'+loadId).set('Authorization','Bearer '+token).send({description:'ویرایش'}).expect(200);assert.equal(Number(await db.scalar('SELECT COUNT(*) FROM load_sms_outbox WHERE load_id=$1',[loadId])),2);
  const calls=[],settings={enabled:true,key:'test'};const work=()=>createLoadSmsWorker(db,{settings,send:async(phone,text)=>{calls.push({phone,text});await new Promise(r=>setTimeout(r,5));return '123';}});
  await Promise.all([work()(),work()()]);await work()();assert.equal(calls.length,2);assert.ok((await db.many('SELECT * FROM load_sms_outbox WHERE load_id=$1',[loadId])).every(row=>row.status==='SENT'&&row.provider_id==='123'));
+ const detail=await request(app).get('/api/loads/'+loadId).set('Authorization','Bearer '+token).expect(200);assert.equal(detail.body.item.sms.customer.status,'SENT');assert.equal(detail.body.item.sms.driver.status,'SENT');assert.equal(detail.body.item.sms.driver.providerId,'123');assert.equal(detail.body.item.sms.driver.message,undefined);
+ const list=await request(app).get('/api/loads?limit=200').set('Authorization','Bearer '+token).expect(200);assert.equal(list.body.items.find(item=>item.id===loadId).sms.customer.status,'SENT');
+ await request(app).get('/api/loads/'+loadId).expect(401);
 });
 test('disabled configuration preserves pending messages, stale assignees are skipped, uncertain sends never auto-repeat',async()=>{
  await db.query("UPDATE load_sms_outbox SET status='PENDING' WHERE load_id=$1",[loadId]);let sends=0;
@@ -42,4 +45,11 @@ test('HTTPS transport uses the existing provider contract and returns its acknow
  const http=(url,options,callback)=>{const req=new EventEmitter();req.destroy=()=>{};req.end=body=>{captured={url:String(url),options,body:JSON.parse(body)};const response=new PassThrough();response.statusCode=200;callback(response);response.end(JSON.stringify({success:true,result:{resultCode:0,batchSmsId:12345}}));};return req;};
  const client=require('../src/services/smsHttps').createHttpsSmsClient('test-api-key',{timeout:100},http);
  const result=await client.send('10009611','09121112222','متن پیامک');assert.equal(result.batchSmsId,12345);assert.equal(captured.url,'https://login.niazpardaz.ir/api/v2/RestWebApi/SendBatchSms');assert.equal(captured.options.headers['X-API-Key'],'test-api-key');assert.deepEqual(captured.body,{fromNumber:'10009611',messageContent:'متن پیامک',toNumbers:'09121112222',isFlash:false});
+});
+test('status summaries distinguish disabled settings, uncertain/failed sends and changed assignees without exposing text',async()=>{
+ const load=await db.one('SELECT l.*,r.phone AS rescuer_phone FROM loads l LEFT JOIN rescuers r ON r.id=l.rescuer_id WHERE l.id=$1',[loadId]);
+ const current=(await loadSmsStatuses(db,[load],{enabled:true,key:'test'})).get(loadId);assert.equal(current.customer.status,'FAILED');assert.equal(current.driver.status,'PENDING');assert.equal(current.driver.phone,'09127778888');assert.equal(current.driver.message,undefined);
+ assert.equal((await loadSmsStatuses(db,[load],{enabled:false,key:'test'})).get(loadId).driver.status,'NOT_CONFIGURED');
+ await db.query("UPDATE load_sms_outbox SET status='UNKNOWN' WHERE load_id=$1 AND recipient_role='customer'",[loadId]);assert.equal((await loadSmsStatuses(db,[load],{enabled:false,key:''})).get(loadId).customer.status,'UNKNOWN');
+ const old={...load,id:-1};assert.equal((await loadSmsStatuses(db,[old])).get(-1).customer.status,'NOT_QUEUED');assert.equal((await loadSmsStatuses(db,[{...old,rescuer_phone:null}])).get(-1).driver.status,'NO_NUMBER');
 });
