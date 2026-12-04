@@ -466,6 +466,7 @@ export default function LoadsPage() {
           <Loader text="در حال دریافت بارها…" />
         ) : data?.items?.length ? (
           <>
+            {data.items.every(item=>!item.sms)&&<p className="banner warning" role="status">وضعیت پیامک از سرور دریافت نشده است. نسخه API پنل باید همراه رابط پنل به‌روزرسانی شود.</p>}
             <div className="table-wrap">
               <table className="data">
                 <thead>
@@ -475,6 +476,7 @@ export default function LoadsPage() {
                     <th>شهر / محدوده</th>
                     <th>خودرو / مشکل</th>
                     <th>امدادگر</th>
+                    <th>وضعیت ارسال پیامک</th>
                     <th>مبلغ / نوع بار</th>
                     <th>سهم خودرو چاره</th>
                     <th>وضعیت</th>
@@ -498,7 +500,6 @@ export default function LoadsPage() {
                           <a className="customer-phone" href={`tel:${item.customerPhone}`} dir="ltr">
                             {item.customerPhone}
                           </a>
-                          <LoadSmsBadge value={item.sms?.customer} recipient="امدادخواه" onClick={()=>setSmsTarget(item)}/>
                         </td>
                         <td>
                           <span className="strong">{item.cityName || '—'}</span>
@@ -510,8 +511,12 @@ export default function LoadsPage() {
                         </td>
                         <td>
                           <span className="strong">{item.rescuerName || '—'}</span>
-                          <LoadSmsBadge value={item.sms?.driver} recipient="امدادگر" onClick={()=>setSmsTarget(item)}/>
                           {item.address ? <span className="sub">{item.address}</span> : null}
+                        </td>
+                        <td className="load-sms-cell">
+                          <LoadSmsBadge value={item.sms?.customer} recipient="امدادخواه" showRecipient onClick={()=>setSmsTarget(item)}/>
+                          <LoadSmsBadge value={item.sms?.driver} recipient="امدادگر" showRecipient onClick={()=>setSmsTarget(item)}/>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={()=>setSmsTarget(item)}>جزئیات پیامک</button>
                         </td>
                         <td className="money-cell">
                           <span className="strong" dir="ltr">

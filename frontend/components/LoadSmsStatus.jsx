@@ -15,9 +15,9 @@ const states={
  NO_NUMBER:['شماره معتبر ندارد','danger','شماره همراه معتبر برای این گیرنده ثبت نشده است.'],
 };
 function describe(status){return states[status]||['وضعیت دریافت نشده','neutral','برای دریافت وضعیت، جزئیات را باز کنید.'];}
-export function LoadSmsBadge({value,onClick,recipient}){
+export function LoadSmsBadge({value,onClick,recipient,showRecipient=false}){
  const [title,tone]=describe(value?.status);
- return <button type="button" className="load-sms-badge" onClick={onClick} aria-label={`وضعیت پیامک ${recipient}: ${title}`}><Badge tone={tone}>پیامک: {title}</Badge></button>;
+ return <button type="button" className="load-sms-badge" onClick={onClick} aria-label={`وضعیت پیامک ${recipient}: ${title}`}><Badge tone={tone}>{showRecipient?`${recipient}: `:'پیامک: '}{title}</Badge></button>;
 }
 export default function LoadSmsStatus({load,onClose,onUpdated}){
  const[data,setData]=useState(load.sms),[error,setError]=useState(''),[loading,setLoading]=useState(false);
