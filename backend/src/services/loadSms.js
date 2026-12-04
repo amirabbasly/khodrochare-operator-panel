@@ -1,0 +1,46 @@
+'use strict';
+const config=require('../config');
+function mobile(value=''){
+ let number=String(value).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s()-]/g,'');
+ number=number.replace(/^(?:\+98|0098|98)(9\d{9})$/,'0$1');return /^09\d{9}$/.test(number)?number:null;
+}
+const clean=(value,max)=>String(value||'').replace(/[\r\n\t]+/g,' ').slice(0,max);
+function messages(load){
+ const name=clean(load.customer_name,120),driver=clean(load.rescuer_name,120);
+ const closing='برای استفاده از مزایا و تخفیفات ویژه، اپلیکیشن را دانلود کنید.';
+ return {
+  customer:`${name} عزیز، از اعتماد شما و استفاده از خدمات خودرو چاره سپاسگزاریم.\nسوپراپلیکیشن خودرو چاره را از تمامی بازارهای اپلیکیشن دانلود کنید.\nلینک دانلود مستقیم:\nhttps://khodrochare.ir/app\n${closing}`,
+  driver:`${driver||'امدادگر'} عزیز، از همکاری شما با خودرو چاره سپاسگزاریم.\nاطلاعات امدادخواه:\nنام: ${name}\nتماس: ${load.customer_phone}\nخودرو: ${clean(load.vehicle_name,120)}\nمشکل: ${clean(load.car_problem,200)}\nنشانی: ${clean(load.address,500)||'ثبت نشده'}\nدانلود اپلیکیشن سفیران:\nhttps://khodrochare.ir/safir\n${closing}`,
+ };
+}
+async function enqueueLoadSms(db,loadId,{customer=true}={}){
+ const load=await db.one('SELECT l.*, r.phone AS rescuer_phone FROM loads l LEFT JOIN rescuers r ON r.id=l.rescuer_id WHERE l.id=$1',[loadId]);
+ if(!load||load.status==='cancelled')return;
+ const texts=messages(load),recipients=[...(customer?[['customer',mobile(load.customer_phone)]]:[]),['driver',mobile(load.rescuer_phone)]];
+ for(const [role,phone] of recipients)if(phone)await db.query('INSERT INTO load_sms_outbox(load_id,recipient_role,phone,message) VALUES($1,$2,$3,$4) ON CONFLICT(load_id,recipient_role,phone) DO NOTHING',[loadId,role,phone,texts[role]]);
+}
+function createLoadSmsWorker(db,{settings=config.loadSms,send}={}){
+ let running=false;
+ send ||= async(phone,message)=>{
+  const result=await require('./smsHttps').createHttpsSmsClient(settings.key,{baseUrl:settings.baseUrl,timeout:10000}).send(settings.sender,phone,message);
+  if(result?.resultCode!==0||!(Number(result.batchSmsId)>0)){const error=new Error('REJECTED');error.definitelyRejected=Number.isInteger(result?.resultCode)&&result.resultCode!==0;throw error;}
+  return String(result.batchSmsId);
+ };
+ return async function flush(){
+  if(running||!settings.enabled||!settings.key)return;running=true;
+  try{
+   // A crash after provider acceptance is ambiguous: do not resend automatically.
+   await db.query("UPDATE load_sms_outbox SET status='UNKNOWN',error_code='INTERRUPTED',updated_at=NOW() WHERE status='SENDING' AND updated_at < $1",[new Date(Date.now()-120000)]);
+   const rows=await db.many("SELECT * FROM load_sms_outbox WHERE status='PENDING' ORDER BY created_at,id LIMIT 20");
+   for(const row of rows){
+    const owned=await db.one("UPDATE load_sms_outbox SET status='SENDING',updated_at=NOW() WHERE id=$1 AND status='PENDING' RETURNING id",[row.id]);if(!owned)continue;
+    // Do not notify a former assignee or dispatch a cancelled/deleted load.
+    const current=await db.one('SELECT l.*,r.phone AS rescuer_phone FROM loads l LEFT JOIN rescuers r ON r.id=l.rescuer_id WHERE l.id=$1',[row.load_id]);
+    if(!current||current.status==='cancelled'||row.recipient_role==='driver'&&mobile(current.rescuer_phone)!==row.phone||row.recipient_role==='customer'&&mobile(current.customer_phone)!==row.phone||Date.now()-Date.parse(row.created_at)>86400000){await db.query("UPDATE load_sms_outbox SET status='SKIPPED',updated_at=NOW() WHERE id=$1",[row.id]);continue;}
+    try{const text=messages(current)[row.recipient_role];await db.query('UPDATE load_sms_outbox SET message=$2 WHERE id=$1',[row.id,text]);const id=await send(row.phone,text);await db.query("UPDATE load_sms_outbox SET status='SENT',provider_id=$2,error_code=NULL,updated_at=NOW() WHERE id=$1",[row.id,id]);}
+    catch(error){await db.query('UPDATE load_sms_outbox SET status=$2,error_code=$3,updated_at=NOW() WHERE id=$1',[row.id,error.definitelyRejected?'FAILED':'UNKNOWN',error.definitelyRejected?'PROVIDER_REJECTED':'DELIVERY_UNCERTAIN']);}
+   }
+  }finally{running=false;}
+ };
+}
+module.exports={mobile,messages,enqueueLoadSms,createLoadSmsWorker};

@@ -25,6 +25,12 @@ const config = {
   isTest: env === 'test',
   port: Number(process.env.PORT || 4000),
   timezone: process.env.APP_TIMEZONE || 'Asia/Tehran',
+  loadSms: {
+    enabled: process.env.LOAD_SMS_ENABLED !== 'false',
+    key: process.env.NIAZPARDAZ_API_KEY || '',
+    sender: process.env.NIAZPARDAZ_SENDER || '10009611',
+    baseUrl: process.env.NIAZPARDAZ_BASE_URL || 'https://login.niazpardaz.ir/api/v2/RestWebApi',
+  },
   superApp: {
     url: process.env.SUPERAPP_API_URL || 'https://api.khodrochare.ir',
     secret: process.env.OPERATOR_BRIDGE_SECRET || '',

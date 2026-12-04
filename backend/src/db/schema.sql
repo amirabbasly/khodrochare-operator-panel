@@ -146,3 +146,11 @@ CREATE TABLE IF NOT EXISTS rescuer_merge_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_loads_customer_phone ON loads(customer_phone);
 CREATE INDEX IF NOT EXISTS idx_rescuer_app_links_rescuer ON rescuer_app_links(rescuer_id);
+CREATE TABLE IF NOT EXISTS load_sms_outbox (
+ id SERIAL PRIMARY KEY, load_id INTEGER NOT NULL REFERENCES loads(id) ON DELETE CASCADE,
+ recipient_role VARCHAR(10) NOT NULL, phone VARCHAR(11) NOT NULL, message TEXT NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'PENDING', provider_id TEXT, error_code VARCHAR(40),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ UNIQUE(load_id,recipient_role,phone)
+);
+CREATE INDEX IF NOT EXISTS idx_load_sms_status ON load_sms_outbox(status,created_at);

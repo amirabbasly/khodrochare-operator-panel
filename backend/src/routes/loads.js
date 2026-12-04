@@ -326,7 +326,8 @@ router.post(
     const amountReceived = normalizeAmount(data.amountReceived);
     const commission = computeCommission(amountReceived, data.loadType);
 
-    const created = await db.one(
+    const item = await db.transaction(async tx=>{
+    const created = await tx.one(
       `INSERT INTO loads
         (load_date, vehicle_name, customer_phone, car_problem, customer_name,
          rescuer_id, rescuer_name, address, description, zone_id, city_id,
@@ -367,8 +368,10 @@ router.post(
       ]
     );
 
-    await rebuildLoadSearchText(db, created.id);
-    const item = await fetchLoad(db, created.id);
+    await rebuildLoadSearchText(tx, created.id);
+    await require('../services/loadSms').enqueueLoadSms(tx,created.id);
+    return fetchLoad(tx,created.id);
+    });
     res.status(201).json({ item, message: 'بار جدید با موفقیت ثبت شد.' });
   })
 );
@@ -507,13 +510,16 @@ router.patch(
 
     if (changes.isEmpty) throw ApiError.badRequest('هیچ تغییری برای به‌روزرسانی ارسال نشده است.');
 
-    await db.query(
+    const item = await db.transaction(async tx=>{
+    await tx.query(
       `UPDATE loads SET ${changes.sql}, updated_at = NOW() WHERE id = $${changes.nextIndex}`,
       [...changes.params, loadId]
     );
 
-    await rebuildLoadSearchText(db, loadId);
-    const item = await fetchLoad(db, loadId);
+    await rebuildLoadSearchText(tx, loadId);
+    if('rescuerId' in req.body && data.rescuerId!==current.rescuer_id)await require('../services/loadSms').enqueueLoadSms(tx,loadId,{customer:false});
+    return fetchLoad(tx,loadId);
+    });
     res.json({ item, message: 'بار به‌روزرسانی شد.' });
   })
 );
