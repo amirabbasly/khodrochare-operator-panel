@@ -9,6 +9,8 @@ test('mobile normalization and both SMS templates contain the requested recipien
  assert.equal(mobile('+98 912 111 2222'),'09121112222');assert.equal(mobile('۰۹۱۲۱۱۱۲۲۲۲'),'09121112222');assert.equal(mobile('02191006662'),null);
  const text=messages({customer_name:'مشتری',customer_phone:'09123334444',rescuer_name:'امدادگر',vehicle_name:'تیبا',car_problem:'استارت',address:'مرزداران'});
  assert.match(text.driver,/09123334444/);assert.match(text.driver,/مرزداران/);assert.match(text.driver,/https:\/\/khodrochare.ir\/safir/);assert.match(text.customer,/تمامی بازارهای اپلیکیشن/);assert.match(text.customer,/https:\/\/khodrochare.ir\/app/);for(const value of Object.values(text)){assert.match(value,/سپاسگزاریم/);assert.ok(value.endsWith('برای استفاده از مزایا و تخفیفات ویژه، اپلیکیشن را دانلود کنید.'));}
+ assert.equal(text.driver,'امدادگر عزیز، از همکاری شما با خودرو چاره سپاسگزاریم. اطلاعات امدادخواه: نام: مشتری شماره تماس: 09123334444 خودرو: تیبا مشکل خودرو: استارت نشانی: مرزداران دانلود اپلیکیشن سفیران خودرو چاره: https://khodrochare.ir/safir برای استفاده از مزایا و تخفیفات ویژه، اپلیکیشن را دانلود کنید.');
+ assert.equal(text.customer,'مشتری عزیز، از اعتماد شما و استفاده از خدمات خودرو چاره سپاسگزاریم. سوپراپلیکیشن خودرو چاره را از تمامی بازارهای اپلیکیشن دانلود کنید. لینک دانلود مستقیم: https://khodrochare.ir/app برای استفاده از مزایا و تخفیفات ویژه، اپلیکیشن را دانلود کنید.');
 });
 test('new-load HTTP saves two durable messages; edits and duplicate enqueue do not send twice',async()=>{
  const cityId=(await db.one('SELECT id FROM cities LIMIT 1')).id;

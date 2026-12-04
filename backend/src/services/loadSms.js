@@ -9,8 +9,8 @@ function messages(load){
  const name=clean(load.customer_name,120),driver=clean(load.rescuer_name,120);
  const closing='برای استفاده از مزایا و تخفیفات ویژه، اپلیکیشن را دانلود کنید.';
  return {
-  customer:`${name} عزیز، از اعتماد شما و استفاده از خدمات خودرو چاره سپاسگزاریم.\nسوپراپلیکیشن خودرو چاره را از تمامی بازارهای اپلیکیشن دانلود کنید.\nلینک دانلود مستقیم:\nhttps://khodrochare.ir/app\n${closing}`,
-  driver:`${driver||'امدادگر'} عزیز، از همکاری شما با خودرو چاره سپاسگزاریم.\nاطلاعات امدادخواه:\nنام: ${name}\nتماس: ${load.customer_phone}\nخودرو: ${clean(load.vehicle_name,120)}\nمشکل: ${clean(load.car_problem,200)}\nنشانی: ${clean(load.address,500)||'ثبت نشده'}\nدانلود اپلیکیشن سفیران:\nhttps://khodrochare.ir/safir\n${closing}`,
+  customer:`${name} عزیز، از اعتماد شما و استفاده از خدمات خودرو چاره سپاسگزاریم. سوپراپلیکیشن خودرو چاره را از تمامی بازارهای اپلیکیشن دانلود کنید. لینک دانلود مستقیم: https://khodrochare.ir/app ${closing}`,
+  driver:`${driver||'امدادگر'} عزیز، از همکاری شما با خودرو چاره سپاسگزاریم. اطلاعات امدادخواه: نام: ${name} شماره تماس: ${load.customer_phone} خودرو: ${clean(load.vehicle_name,120)} مشکل خودرو: ${clean(load.car_problem,200)} نشانی: ${clean(load.address,500)||'ثبت نشده'} دانلود اپلیکیشن سفیران خودرو چاره: https://khodrochare.ir/safir ${closing}`,
  };
 }
 async function enqueueLoadSms(db,loadId,{customer=true}={}){
@@ -20,6 +20,7 @@ async function enqueueLoadSms(db,loadId,{customer=true}={}){
  for(const [role,phone] of recipients)if(phone)await db.query('INSERT INTO load_sms_outbox(load_id,recipient_role,phone,message) VALUES($1,$2,$3,$4) ON CONFLICT(load_id,recipient_role,phone) DO NOTHING',[loadId,role,phone,texts[role]]);
 }
 function createLoadSmsWorker(db,{settings=config.loadSms,send}={}){
+ settings={...config.loadSms,...settings};
  let running=false;
  send ||= async(phone,message)=>{
   const result=await require('./smsHttps').createHttpsSmsClient(settings.key,{baseUrl:settings.baseUrl,timeout:10000}).send(settings.sender,phone,message);
@@ -27,7 +28,7 @@ function createLoadSmsWorker(db,{settings=config.loadSms,send}={}){
   return String(result.batchSmsId);
  };
  return async function flush(){
-  if(running||!settings.enabled||!settings.key)return;running=true;
+  if(running||!require('../check-load-sms').diagnoseSms(settings).ready)return;running=true;
   try{
    // A crash after provider acceptance is ambiguous: do not resend automatically.
    await db.query("UPDATE load_sms_outbox SET status='UNKNOWN',error_code='INTERRUPTED',updated_at=NOW() WHERE status='SENDING' AND updated_at < $1",[new Date(Date.now()-120000)]);
@@ -44,6 +45,7 @@ function createLoadSmsWorker(db,{settings=config.loadSms,send}={}){
  };
 }
 async function loadSmsStatuses(db,loads,settings=config.loadSms){
+ const configuration=require('../check-load-sms').diagnoseSms({...config.loadSms,...settings});
  const summaries=new Map();if(!loads.length)return summaries;
  const rows=await db.many(`SELECT load_id,recipient_role,phone,status,provider_id,error_code,updated_at,created_at FROM load_sms_outbox WHERE load_id IN (${loads.map((_,i)=>'$'+(i+1)).join(',')}) ORDER BY id DESC`,loads.map(load=>load.id));
  for(const load of loads){
@@ -51,8 +53,8 @@ async function loadSmsStatuses(db,loads,settings=config.loadSms){
    const phone=mobile(role==='customer'?load.customer_phone:load.rescuer_phone),row=rows.find(item=>item.load_id===load.id&&item.recipient_role===role&&item.phone===phone);
    let status=row?.status||(phone?'NOT_QUEUED':'NO_NUMBER');
    if(status==='PENDING'&&Date.now()-Date.parse(row.created_at)>86400000)status='SKIPPED';
-   else if(status==='PENDING'&&(!settings.enabled||!settings.key))status='NOT_CONFIGURED';
-   result[role]={status,phone,updatedAt:row?.updated_at||null,providerId:row?.provider_id||null,errorCode:row?.error_code||null};
+   else if(status==='PENDING'&&!configuration.ready)status='NOT_CONFIGURED';
+   result[role]={status,phone,updatedAt:row?.updated_at||null,providerId:row?.provider_id||null,errorCode:status==='NOT_CONFIGURED'?configuration.errorCode:(row?.error_code||null)};
   }summaries.set(load.id,result);
  }return summaries;
 }
