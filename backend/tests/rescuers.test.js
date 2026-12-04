@@ -25,10 +25,11 @@ test.after(async () => {
   await shutdown();
 });
 
+let phoneSequence=34450;
 const validRescuer = () => ({
   firstName: 'کامبیز',
   lastName: 'تست‌زاده',
-  phone: '09123334455',
+  phone: '091233'+(++phoneSequence),
   vehicle: 'نیسان زامیاد',
   plate: '۱۲الف۳۴۵-۱۱',
   zoneId,
@@ -108,7 +109,7 @@ test('ویرایش امدادگر و تغییر محدوده فعالیت', asyn
   assert.equal(updated.body.item.workType, 'both');
 });
 
-test('امدادگر دارای بار قابل حذف نیست و مدیر می‌تواند امدادگر بدون بار را حذف کند', async () => {
+test('مدیر امدادگر را حذف می‌کند و سوابق بار حفظ می‌شود', async () => {
   const zones = await request(app).get('/api/meta/zones').set('Authorization', `Bearer ${operatorToken}`);
   const city = zones.body.items[0].cities[0];
 
@@ -122,7 +123,7 @@ test('امدادگر دارای بار قابل حذف نیست و مدیر می
     .set('Authorization', `Bearer ${operatorToken}`)
     .send({
       vehicleName: 'سمند',
-      customerPhone: '09121112233',
+      confirmExistingCustomer: true, customerPhone: '09121112233',
       carProblem: 'پنچری',
       customerName: 'آزمون حذف',
       rescuerId: created.body.item.id,
@@ -133,7 +134,9 @@ test('امدادگر دارای بار قابل حذف نیست و مدیر می
   const blocked = await request(app)
     .delete(`/api/rescuers/${created.body.item.id}`)
     .set('Authorization', `Bearer ${adminToken}`);
-  assert.equal(blocked.status, 409);
+  assert.equal(blocked.status, 200);
+  const retained=await request(app).get(`/api/loads/${withLoad.body.item.id}`).set('Authorization',`Bearer ${adminToken}`);
+  assert.equal(retained.status,200);assert.equal(retained.body.item.rescuerId,null);assert.ok(retained.body.item.rescuerName);
 
   const freeRescuer = await request(app)
     .post('/api/rescuers')

@@ -39,6 +39,12 @@ services:
       AUTO_SEED: ${AUTO_SEED:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       MIGRATE_ON_START: 'true'
+      SUPERAPP_API_URL: ${SUPERAPP_API_URL:-https://api.khodrochare.ir}
+      OPERATOR_BRIDGE_SECRET: ${OPERATOR_BRIDGE_SECRET:-}
+      LOAD_SMS_ENABLED: ${LOAD_SMS_ENABLED:-true}
+      NIAZPARDAZ_API_KEY: ${NIAZPARDAZ_API_KEY:-}
+      NIAZPARDAZ_SENDER: ${NIAZPARDAZ_SENDER:-10009611}
+      NIAZPARDAZ_BASE_URL: ${NIAZPARDAZ_BASE_URL:-https://login.niazpardaz.ir/api/v2/RestWebApi}
     ports:
       - '${API_PORT:-4000}:4000'
     networks:

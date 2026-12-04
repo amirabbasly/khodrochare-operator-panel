@@ -36,7 +36,7 @@ router.use(authRequired);
 
 const LOAD_SELECT = `
   l.id, l.load_date, l.vehicle_name, l.customer_phone, l.car_problem, l.customer_name,
-  l.rescuer_id, l.rescuer_name, l.address, l.description,
+  l.rescuer_id, l.rescuer_name, r.phone AS rescuer_phone, l.address, l.description,
   l.zone_id, z.name AS zone_name, l.city_id, c.name AS city_name,
   l.status, l.cancel_reason, l.follow_up, l.created_by,
   u.username AS created_by_username,
@@ -60,7 +60,9 @@ const LOAD_FROM = `
 
 async function fetchLoad(db, id) {
   const row = await db.one(`SELECT ${LOAD_SELECT} ${LOAD_FROM} WHERE l.id = $1`, [id]);
-  return row ? publicLoad(row) : null;
+  if(!row)return null;
+  const statuses=await require('../services/loadSms').loadSmsStatuses(db,[row]);
+  return {...publicLoad(row),sms:statuses.get(row.id)};
 }
 
 function buildFilters(query) {
@@ -144,8 +146,9 @@ router.get(
       ? await db.one('SELECT day FROM day_closures WHERE day = $1::date', [req.query.date])
       : null;
 
+    const sms=await require('../services/loadSms').loadSmsStatuses(db,rows);
     res.json({
-      items: rows.map(publicLoad),
+      items: rows.map(row=>({...publicLoad(row),sms:sms.get(row.id)})),
       pagination: paginationMeta({ page, limit, total }),
       summary: {
         total: Number(summaryRow?.total || 0),
@@ -255,6 +258,7 @@ router.get(
 
 const createSchema = z
   .object({
+    confirmExistingCustomer: z.boolean().optional().default(false),
     loadDate: dateStr.optional(),
     vehicleName: text(120).min(1, 'نام خودرو را وارد کنید.'),
     customerPhone: phone,
@@ -315,6 +319,8 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = parse(createSchema, req.body);
     const db = await getDb();
+    const existing=await db.one('SELECT id FROM loads WHERE customer_phone=$1 LIMIT 1',[data.customerPhone]);
+    if(existing&&!data.confirmExistingCustomer)throw new ApiError(409,'این مشتری قدیمی است؛ آیا مایل به ثبت مجدد رکورد هستید؟','DUPLICATE_CUSTOMER',[{field:'duplicateCustomer',message:'confirm'}]);
     const loadDate = data.loadDate || todayStr();
 
     await assertDayOpen(db, loadDate);
@@ -323,7 +329,8 @@ router.post(
     const amountReceived = normalizeAmount(data.amountReceived);
     const commission = computeCommission(amountReceived, data.loadType);
 
-    const created = await db.one(
+    const item = await db.transaction(async tx=>{
+    const created = await tx.one(
       `INSERT INTO loads
         (load_date, vehicle_name, customer_phone, car_problem, customer_name,
          rescuer_id, rescuer_name, address, description, zone_id, city_id,
@@ -364,8 +371,10 @@ router.post(
       ]
     );
 
-    await rebuildLoadSearchText(db, created.id);
-    const item = await fetchLoad(db, created.id);
+    await rebuildLoadSearchText(tx, created.id);
+    await require('../services/loadSms').enqueueLoadSms(tx,created.id);
+    return fetchLoad(tx,created.id);
+    });
     res.status(201).json({ item, message: 'بار جدید با موفقیت ثبت شد.' });
   })
 );
@@ -422,9 +431,9 @@ router.patch(
     if (['cityId', 'zoneId', 'cityName', 'zoneName'].some((field) => field in req.body)) {
       const relations = await resolveLoadRelations(db, {
         cityId: data.cityId ?? null,
-        zoneId: data.cityId ? null : data.zoneId ?? null,
+        zoneId: data.zoneId ?? null,
         cityName: data.cityName ?? null,
-        zoneName: data.cityName ? null : data.zoneName ?? null,
+        zoneName: data.zoneName ?? null,
       });
       location = {
         city_id: data.cityName || 'cityId' in req.body ? relations.cityId : current.city_id || null,
@@ -504,13 +513,16 @@ router.patch(
 
     if (changes.isEmpty) throw ApiError.badRequest('هیچ تغییری برای به‌روزرسانی ارسال نشده است.');
 
-    await db.query(
+    const item = await db.transaction(async tx=>{
+    await tx.query(
       `UPDATE loads SET ${changes.sql}, updated_at = NOW() WHERE id = $${changes.nextIndex}`,
       [...changes.params, loadId]
     );
 
-    await rebuildLoadSearchText(db, loadId);
-    const item = await fetchLoad(db, loadId);
+    await rebuildLoadSearchText(tx, loadId);
+    if('rescuerId' in req.body && data.rescuerId!==current.rescuer_id)await require('../services/loadSms').enqueueLoadSms(tx,loadId,{customer:false});
+    return fetchLoad(tx,loadId);
+    });
     res.json({ item, message: 'بار به‌روزرسانی شد.' });
   })
 );

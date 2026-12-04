@@ -4,11 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { CANCEL_REASON_SUGGESTIONS, FOLLOW_UPS, STATUSES } from '@/lib/constants';
 import { normalizePhoneInput, todayISO } from '@/lib/format';
-import { Field, Modal } from '@/components/ui';
+import { Field, Modal, ConfirmDialog } from '@/components/ui';
 import JalaliDateInput from '@/components/JalaliDateInput';
 import AmountInput from '@/components/AmountInput';
 import { LOAD_TYPES, formatAmount, previewCommission } from '@/lib/money';
 import { useToast } from '@/components/ToastProvider';
+import SuggestedRescuers from './SuggestedRescuers';
+import SuggestedWorkshops from './SuggestedWorkshops';
+import RescuerSearch from './RescuerSearch';
 
 const emptyForm = {
   loadDate: todayISO(),
@@ -32,7 +35,7 @@ const emptyForm = {
   isPaid: false,
 };
 
-export default function LoadFormModal({ open, onClose, onSaved, zones = [], rescuers = [], initial = null }) {
+export default function LoadFormModal({ open, onClose, onSaved, zones = [], initial = null }) {
   const toast = useToast();
   const [form, setForm] = useState(emptyForm);
   const [manualRescuer, setManualRescuer] = useState(false);
@@ -40,15 +43,17 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [duplicate,setDuplicate]=useState(false);
   const isEdit = Boolean(initial?.id);
 
   useEffect(() => {
     if (!open) return;
+    setDuplicate(false);
     setFieldErrors({});
     setFormError('');
 
     if (initial) {
-      const hasKnownRescuer = rescuers.some((item) => Number(item.id) === Number(initial.rescuerId));
+      const hasKnownRescuer = Boolean(initial.rescuerId);
       setManualRescuer(!hasKnownRescuer);
       setForm({
         loadDate: initial.loadDate || todayISO(),
@@ -74,7 +79,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
       setManualRescuer(false);
       setForm({ ...emptyForm, loadDate: todayISO() });
     }
-  }, [open, initial, rescuers]);
+  }, [open, initial]);
 
   const citySuggestions = useMemo(
     () => zones.flatMap((zone) => zone.cities.map((city) => city.name)),
@@ -86,11 +91,12 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
   const commission = previewCommission(form.amountReceived, form.loadType);
 
   const update = (key, value) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => ({ ...current, [key]: value,...(key==='cityName'?{rescuerId:'',rescuerName:''}:{}) }));
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = async (event,confirmExistingCustomer=false) => {
+    if(saving)return;
     event.preventDefault();
     setSaving(true);
     setFormError('');
@@ -120,6 +126,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
     }
 
     const payload = {
+      confirmExistingCustomer,
       loadDate: form.loadDate,
       customerName: form.customerName.trim(),
       customerPhone: normalizePhoneInput(form.customerPhone),
@@ -148,6 +155,8 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
       onSaved?.(response.item);
       onClose?.();
     } catch (error) {
+      if(error.details?.some?.(item=>item.field==='duplicateCustomer')){setDuplicate(true);return;}
+      setDuplicate(false);
       const details = Array.isArray(error.details) ? error.details : [];
       const mapped = {};
       details.forEach((detail) => {
@@ -161,11 +170,13 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
   };
 
   return (
+    <>
+    <ConfirmDialog open={open&&duplicate} title="این مشتری قدیمی است" description="آیا مایل به ثبت مجدد رکورد هستید؟" confirmText="بله، ثبت مجدد رکورد" tone="primary" busy={saving} onClose={()=>{if(!saving)setDuplicate(false);}} onConfirm={()=>void handleSubmit({preventDefault(){}},true)}/>
     <Modal
-      open={open}
+      open={open&&!duplicate}
       title={isEdit ? `ویرایش بار #${initial?.id}` : 'ثبت بار جدید'}
       subtitle="اطلاعات امدادخواه و امدادگر را کامل وارد کنید."
-      onClose={onClose}
+      onClose={()=>{if(!saving)onClose?.();}}
       footer={
         <>
           {formError ? <span className="modal-note" style={{ color: 'var(--danger)' }}>{formError}</span> : null}
@@ -283,28 +294,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
               onChange={(event) => update('rescuerName', event.target.value)}
             />
           ) : (
-            <select
-              value={form.rescuerId}
-              onChange={(event) => {
-                if (event.target.value === '__manual__') {
-                  setManualRescuer(true);
-                  update('rescuerId', '');
-                } else {
-                  update('rescuerId', event.target.value);
-                }
-              }}
-            >
-              <option value="">— انتخاب امدادگر —</option>
-              {rescuers.map((rescuer) => (
-                <option key={rescuer.id} value={rescuer.id}>
-                  {rescuer.fullName}
-                  {rescuer.cityName ? ` — ${rescuer.cityName}` : ''}
-                  {rescuer.workType === 'garage' ? ' ⭐' : ''}
-                  {rescuer.isActive === false ? ' (غیرفعال)' : ''}
-                </option>
-              ))}
-              <option value="__manual__">➕ امدادگر خارج از فهرست (ورود دستی)</option>
-            </select>
+            <RescuerSearch cityName={form.cityName} value={form.rescuerId} selectedName={form.rescuerName||initial?.rescuerName} onSelect={item=>setForm(old=>({...old,rescuerId:item?String(item.id):'',rescuerName:item?.fullName||''}))} onManual={()=>{setManualRescuer(true);update('rescuerId','');}}/>
           )}
           {manualRescuer ? (
             <button
@@ -321,6 +311,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
           ) : null}
         </Field>
 
+        <SuggestedRescuers form={form} onSelect={item=>{setManualRescuer(false);setForm(old=>({...old,rescuerId:String(item.id),rescuerName:item.fullName}));}}/>
         <Field label="آدرس امدادخواه" error={fieldErrors.address} className="full">
           <input
             type="text"
@@ -330,6 +321,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
           />
         </Field>
 
+        {form.loadType==='garage_dispatch'&&<SuggestedWorkshops form={form}/>}
         <Field label="توضیحات / علت کنسلی" error={fieldErrors.description} className="full">
           <textarea
             placeholder="علت کنسلی بار یا توضیح تکمیلی درباره‌ی درخواست…"
@@ -440,6 +432,6 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
           </Field>
         ) : null}
       </form>
-    </Modal>
+    </Modal></>
   );
 }

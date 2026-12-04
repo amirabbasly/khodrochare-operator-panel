@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import WorkingHours from './WorkingHours';
 import { api } from '@/lib/api';
 import { WORK_TYPES } from '@/lib/constants';
 import { normalizePhoneInput } from '@/lib/format';
@@ -8,6 +9,7 @@ import { Field, Modal } from '@/components/ui';
 import { useToast } from '@/components/ToastProvider';
 
 const emptyForm = {
+  workingHours: null,
   firstName: '',
   lastName: '',
   phone: '',
@@ -35,6 +37,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
     setFormError('');
     if (initial) {
       setForm({
+        workingHours: initial.workingHours || null,
         firstName: initial.firstName || '',
         lastName: initial.lastName || '',
         phone: initial.phone || '',
@@ -83,6 +86,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
 
     setSaving(true);
     const payload = {
+      workingHours: form.workingHours,
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       phone: form.phone ? normalizePhoneInput(form.phone) : null,
@@ -238,6 +242,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
           </datalist>
         </Field>
 
+        <WorkingHours value={form.workingHours} onChange={value=>update('workingHours',value)} disabled={saving}/>
         <Field label="توضیحات" error={fieldErrors.notes} className="full">
           <textarea
             value={form.notes}

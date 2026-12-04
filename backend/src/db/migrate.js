@@ -24,6 +24,9 @@ async function migrate({ quiet = false } = {}) {
   const db = await getDb();
   await runSchema(db);
 
+  await ensureColumn(db, 'rescuers', 'merged_work_types', 'TEXT');
+  await ensureColumn(db, 'rescuers', 'working_hours', 'TEXT');
+  await ensureColumn(db, 'partner_locations', 'working_hours', 'TEXT');
   const addedLoadSearch = await ensureColumn(db, 'loads', 'search_text', 'TEXT');
   const addedRescuerSearch = await ensureColumn(db, 'rescuers', 'search_text', 'TEXT');
   if (addedLoadSearch || addedRescuerSearch) {
