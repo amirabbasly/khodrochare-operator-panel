@@ -47,7 +47,10 @@ function publicRescuer(row) {
   return {
     workingHours: require('../services/workingHours').decodeHours(row.working_hours),
     appUserId: row.app_user_id || null,
+    matchedAppUserId: row.matched_app_user_id || null,
+    hasAppAccount: Boolean(row.app_user_id || row.matched_app_user_id),
     appVerificationStatus: row.verification_status || null,
+    matchedAppVerificationStatus: row.matched_verification_status || null,
     appVerified: row.verification_status === 'APPROVED',
     appCity: row.activity_city || null, appDistrict: row.activity_district || null,
     appSyncedAt: row.synced_at || null,

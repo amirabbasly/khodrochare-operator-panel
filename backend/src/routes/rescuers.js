@@ -154,6 +154,8 @@ router.get(
     );
 
     let appStatusStale=false;
+    const unlinkedPhones=[...new Set(rows.filter(row=>!row.app_user_id&&row.phone).map(row=>row.phone))];
+    if(unlinkedPhones.length){try{const response=await require('../services/superAppClient').callOperator(req.user,'/driver-verifications?status=ALL&limit=50&phones='+encodeURIComponent(unlinkedPhones.join(',')),{timeoutMs:5000});const matches=new Map((response.items||[]).map(item=>[require('../services/rescuerMerge').normalizePhone(item.phone),item]));for(const row of rows){const matched=matches.get(require('../services/rescuerMerge').normalizePhone(row.phone));if(matched){row.matched_app_user_id=matched.id;row.matched_verification_status=matched.verificationStatus;row.activity_city=matched.activityCity||row.activity_city;row.activity_district=matched.activityDistrict||row.activity_district;}}}catch{appStatusStale=true;}}
     const appIds=rows.map(row=>row.app_user_id).filter(Boolean),liveStatus=new Map();
     if(appIds.length){try{for(let index=0;index<appIds.length;index+=50){const result=await require('../services/superAppClient').callOperator(req.user,'/driver-dispatch?ids='+appIds.slice(index,index+50).join(','),{timeoutMs:3000});for(const item of result.items)liveStatus.set(item.id,item);}
       for(const row of rows){if(!row.app_user_id)continue;const live=liveStatus.get(row.app_user_id);if(live)row.verification_status=live.verificationStatus;else{row.app_user_id=null;row.verification_status=null;}}

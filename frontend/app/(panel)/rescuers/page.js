@@ -245,7 +245,7 @@ function PanelRescuers() {
               <table className="data">
                 <thead>
                   <tr>
-                    <th>احراز اپلیکیشن</th><th>امدادگر</th>
+                    <th>حساب اپلیکیشن</th><th>امدادگر</th>
                     <th>خودرو / پلاک</th>
                     <th>محدوده / شهر</th>
                     <th>نوع کار</th>
@@ -258,7 +258,7 @@ function PanelRescuers() {
                   {data.items.map((item) => {
                     const workType = WORK_TYPE_MAP[item.workType] || {};
                     return (
-                      <tr key={item.id}><td>{item.appUserId?<button className="btn btn-outline btn-sm" title={item.appSyncedAt?`آخرین همگام‌سازی: ${faDate(item.appSyncedAt)}`:undefined} onClick={()=>setReview(item.appUserId)}>{item.appVerified?'تأیید شده':item.appVerificationStatus==='NEEDS_CORRECTION'?'نیازمند اصلاح':'در انتظار احراز'}</button>:'حساب اپلیکیشن ندارد'}</td>
+                      <tr key={item.id}><td>{(item.appUserId||item.matchedAppUserId)?<button className="btn btn-outline btn-sm" title={item.appSyncedAt?`آخرین همگام‌سازی: ${faDate(item.appSyncedAt)}`:undefined} onClick={()=>setReview(item.appUserId||item.matchedAppUserId)}>{item.hasAppAccount?'حساب اپلیکیشن دارد · ':''}{item.appVerified||item.matchedAppVerificationStatus==='APPROVED'?'تأیید شده':(item.appVerificationStatus||item.matchedAppVerificationStatus)==='NEEDS_CORRECTION'?'نیازمند اصلاح':'در انتظار احراز'}</button>:'حساب اپلیکیشن ندارد'}</td>
                         <td>
                           <div className="person">
                             <span className={`avatar ${item.workType === 'garage' ? 'purple' : 'green'}`}>
@@ -317,7 +317,7 @@ function PanelRescuers() {
                           </Badge>
                         </td>
                         <td>
-                          <div className="cell-actions">{item.appUserId&&<button className="btn btn-outline btn-sm" onClick={()=>setReview(item.appUserId)}>مدیریت حساب و فعالیت</button>}
+                          <div className="cell-actions">{(item.appUserId||item.matchedAppUserId)&&<button className="btn btn-outline btn-sm" onClick={()=>setReview(item.appUserId||item.matchedAppUserId)}>مدیریت حساب و فعالیت</button>}
                             <button type="button" className="btn btn-icon" title="جزئیات" onClick={() => openDetails(item)}>
                               👁
                             </button>
