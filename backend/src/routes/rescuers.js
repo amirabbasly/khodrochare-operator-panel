@@ -208,7 +208,9 @@ router.get('/search-location',asyncHandler(async(req,res)=>{
  const catalog=await db.many('SELECT province_name,city_name,area_name,aliases FROM iran_locations');
  const match=geography.matchCatalog(q,catalog.map(row=>({province:row.province_name,city:row.city_name,area:row.area_name,aliases:row.aliases})));
  const contextualQuery=match?[match.area,match.city,match.province].filter(Boolean).join('، '):q;
- const result=await require('../services/superAppClient').callOperator(req.user,'/locations/search?q='+encodeURIComponent(contextualQuery),{timeoutMs:10000});
+ let result=[];
+ try{result=await require('../services/superAppClient').callOperator(req.user,'/locations/search?q='+encodeURIComponent(contextualQuery),{timeoutMs:10000});}
+ catch(error){if(!match)throw error;}
  if(!match){res.json(result);return;}
  const key=geography.normalize;
  const places=(Array.isArray(result)?result:result.items||[]).filter(place=>{
@@ -219,7 +221,10 @@ router.get('/search-location',asyncHandler(async(req,res)=>{
   const label=[match.province,match.city,district,place.street].filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index).join('، ');
   return {...place,province:match.province,city:match.city,district,street:place.street||district,label};
  });
- res.json(places);
+ if(places.length){res.json(places);return;}
+ const area=match.area||'';
+ const label=[match.province,match.city,area].filter(Boolean).join('، ');
+ res.json([{id:`catalog:${geography.normalize(label)}`,latitude:null,longitude:null,province:match.province,city:match.city,district:area,street:area,label,catalogMatch:true}]);
 }));
 router.post('/application-select',asyncHandler(async(req,res)=>{
  const {appUserId}=parse(z.object({appUserId:z.string().uuid()}),req.body);

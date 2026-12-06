@@ -23,6 +23,7 @@ const emptyForm = {
   zoneName: '',
   originLatitude: null,
   originLongitude: null,
+  locationResolved: false,
   rescuerId: '',
   rescuerName: '',
   address: '',
@@ -74,6 +75,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
         zoneName: initial.zoneName || '',
         originLatitude: initial.originLatitude ?? null,
         originLongitude: initial.originLongitude ?? null,
+        locationResolved: Boolean(initial.cityName),
         rescuerId: hasKnownRescuer ? String(initial.rescuerId) : '',
         rescuerName: hasKnownRescuer ? '' : initial.rescuerName || '',
         address: initial.address || '',
@@ -103,7 +105,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
   };
 
   const selectLocation = (place) => {
-    setForm((current) => ({ ...current, cityName: place.city || '', zoneName: place.district || place.street || '', address: place.label || current.address, originLatitude: Number(place.latitude), originLongitude: Number(place.longitude), rescuerId: '', rescuerName: '' }));
+    setForm((current) => ({ ...current, cityName: place.city || '', zoneName: place.district || place.street || '', address: place.label || current.address, originLatitude: place.latitude == null ? null : Number(place.latitude), originLongitude: place.longitude == null ? null : Number(place.longitude), locationResolved: true, rescuerId: '', rescuerName: '' }));
     setLocationQuery(place.label || '');
     setLocationOptions([]);
     setLocationError('');
@@ -118,20 +120,8 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
       const items = Array.isArray(places) ? places : places.items || [];
       setLocationOptions(items);
       if (!items.length) setLocationError('موقعیتی برای این نشانی پیدا نشد.');
-    } catch (error) { setLocationError(error.message || 'جست‌وجوی موقعیت انجام نشد.'); }
+    } catch (error) { setLocationError(error.message === 'Address search unavailable' ? 'سرویس نقشه موقتاً پاسخ نمی‌دهد؛ نام شهر را هم وارد کنید یا از محدوده‌های ثبت‌شده استفاده کنید.' : error.message || 'جست‌وجوی موقعیت انجام نشد.'); }
     finally { setLocationBusy(false); }
-  };
-
-  const detectCurrentLocation = () => {
-    if (!navigator.geolocation) { setLocationError('مرورگر امکان دریافت موقعیت مکانی را ندارد.'); return; }
-    setLocationBusy(true); setLocationError('');
-    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      try {
-        const place = await api.post('/rescuers/resolve-location', { latitude: coords.latitude, longitude: coords.longitude });
-        selectLocation(place);
-      } catch (error) { setLocationError(error.message || 'تشخیص محدوده از موقعیت فعلی انجام نشد.'); }
-      finally { setLocationBusy(false); }
-    }, () => { setLocationError('دسترسی موقعیت مکانی داده نشد؛ نشانی را جست‌وجو کنید.'); setLocationBusy(false); }, { enableHighAccuracy: true, timeout: 12000 });
   };
 
   const handleSubmit = async (event,confirmExistingCustomer=false) => {
@@ -148,7 +138,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
     }
     if (!form.vehicleName.trim()) clientErrors.vehicleName = 'نام خودرو الزامی است.';
     if (!form.carProblem.trim()) clientErrors.carProblem = 'مشکل خودرو الزامی است.';
-    if ((!isEdit || !form.cityName || !form.zoneName) && (!form.cityName || !form.zoneName || form.originLatitude == null || form.originLongitude == null || !Number.isFinite(Number(form.originLatitude)) || !Number.isFinite(Number(form.originLongitude)))) {
+    if ((!isEdit || !form.cityName) && (!form.cityName || !form.locationResolved)) {
       clientErrors.location = 'محدودهٔ بار را جست‌وجو و یکی از موقعیت‌های پیشنهادی را انتخاب کنید.';
     }
     if (!form.rescuerId && !manualRescuer && !form.rescuerName.trim()) {
@@ -292,14 +282,16 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
 
         <Field label="محدوده و نشانی بار" required error={fieldErrors.location} className="full" hint="نام محله را وارد کنید؛ اگر نام در چند شهر مشترک باشد، شهر را هم بنویسید. شهر و محدوده خودکار تشخیص داده می‌شوند.">
           <div className="location-search-row">
-            <input type="text" value={locationQuery} placeholder="مثلاً تجریش یا سعادت‌آباد" onChange={(event) => { setLocationQuery(event.target.value); setLocationOptions([]); setLocationError(''); setForm((current) => ({ ...current, cityName: '', zoneName: '', originLatitude: null, originLongitude: null, address: '', rescuerId: '', rescuerName: '' })); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchLocation(); } }} />
+            <input type="text" value={locationQuery} placeholder="مثلاً تجریش یا سعادت‌آباد" onChange={(event) => { setLocationQuery(event.target.value); setLocationOptions([]); setLocationError(''); setForm((current) => ({ ...current, cityName: '', zoneName: '', originLatitude: null, originLongitude: null, locationResolved: false, address: '', rescuerId: '', rescuerName: '' })); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchLocation(); } }} />
             <button type="button" className="btn btn-outline" onClick={() => void searchLocation()} disabled={locationBusy}>{locationBusy ? 'در حال جست‌وجو…' : 'جست‌وجوی محدوده'}</button>
-            <button type="button" className="btn btn-ghost" onClick={detectCurrentLocation} disabled={locationBusy}>موقعیت فعلی</button>
           </div>
           {locationError ? <span className="field-error" role="alert">{locationError}</span> : null}
-          {locationOptions.length ? <div className="location-options" role="listbox" aria-label="موقعیت‌های پیشنهادی">{locationOptions.map((place) => <button key={place.id || `${place.latitude}-${place.longitude}`} type="button" role="option" className="location-option" onClick={() => selectLocation(place)}><strong>{place.district || place.street || 'محدوده'}</strong><span><strong>{place.city || 'شهر نامشخص'}</strong>{place.province ? ` · استان ${place.province}` : ''}{place.district ? ` · ${place.district}` : ''}<br />{place.label}</span></button>)}</div> : null}
-          {form.cityName && form.zoneName ? <div className="location-detected"><strong>شهر: {form.cityName}</strong><span>محدوده: {form.zoneName}</span><span>{form.address}</span></div> : null}
+          {locationOptions.length ? <div className="location-options" role="listbox" aria-label="موقعیت‌های پیشنهادی">{locationOptions.map((place) => <button key={place.id || `${place.latitude}-${place.longitude}`} type="button" role="option" className="location-option" onClick={() => selectLocation(place)}><strong>{place.district || place.street || place.city || 'محدوده'}</strong><span><strong>{place.city || 'شهر نامشخص'}</strong>{place.province ? ` · استان ${place.province}` : ''}{place.district ? ` · ${place.district}` : ''}<br />{place.label}</span></button>)}</div> : null}
+          {form.locationResolved && form.cityName ? <div className="location-detected"><strong>شهر: {form.cityName}</strong>{form.zoneName ? <span>محدوده: {form.zoneName}</span> : null}<span>{form.address}</span></div> : null}
+          {form.locationResolved && form.originLatitude == null ? <small className="location-approximation">موقعیت از فهرست شهرها و محدوده‌ها تشخیص داده شد؛ پیشنهاد امدادگران بر اساس همین شهر و محدوده انجام می‌شود.</small> : null}
         </Field>
+
+        {form.locationResolved ? <Field label="نشانی دقیق امدادخواه" error={fieldErrors.address} className="full" hint="در صورت نیاز، پلاک و جزئیات نشانی را اینجا وارد کنید."><input type="text" placeholder="خیابان، کوچه، پلاک یا نشانهٔ نزدیک" value={form.address} onChange={(event) => update('address', event.target.value)} /></Field> : null}
 
         <Field
           label="امدادگر"

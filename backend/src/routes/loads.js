@@ -293,8 +293,8 @@ const createSchema = z
     message: 'برای ثبت بار کنسل‌شده، دلیل کنسلی را وارد کنید.',
     path: ['cancelReason'],
   })
-  .refine((data) => data.cityName && data.zoneName && data.originLatitude != null && data.originLongitude != null, {
-    message: 'محدودهٔ بار را از موقعیت‌های پیشنهادی انتخاب کنید تا شهر خودکار ثبت شود.',
+  .refine((data) => data.cityName, {
+    message: 'شهر بار را از موقعیت‌های پیشنهادی انتخاب کنید تا محدوده درست ثبت شود.',
     path: ['location'],
   });
 
