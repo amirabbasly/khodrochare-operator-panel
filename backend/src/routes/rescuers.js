@@ -201,6 +201,11 @@ router.post('/resolve-location',asyncHandler(async(req,res)=>{
  const result=await require('../services/superAppClient').callOperator(req.user,'/locations/reverse',{method:'POST',body:point,timeoutMs:10000});
  res.json(result);
 }));
+router.get('/search-location',asyncHandler(async(req,res)=>{
+ const {q}=parse(z.object({q:z.string().trim().min(3).max(150)}),req.query);
+ const result=await require('../services/superAppClient').callOperator(req.user,'/locations/search?q='+encodeURIComponent(q),{timeoutMs:10000});
+ res.json(result);
+}));
 router.post('/application-select',asyncHandler(async(req,res)=>{
  const {appUserId}=parse(z.object({appUserId:z.string().uuid()}),req.body);
  const source=require('../services/superAppClient');

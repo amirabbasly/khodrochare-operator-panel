@@ -46,6 +46,8 @@ async function migrate({ quiet = false } = {}) {
   }
   await ensureColumn(db, 'partner_locations', 'working_hours', 'TEXT');
   const addedLoadSearch = await ensureColumn(db, 'loads', 'search_text', 'TEXT');
+  await ensureColumn(db, 'loads', 'origin_latitude', 'DOUBLE PRECISION');
+  await ensureColumn(db, 'loads', 'origin_longitude', 'DOUBLE PRECISION');
   const addedRescuerSearch = await ensureColumn(db, 'rescuers', 'search_text', 'TEXT');
   if (addedLoadSearch || addedRescuerSearch) {
     const backfilled = await backfillSearchText(db, {

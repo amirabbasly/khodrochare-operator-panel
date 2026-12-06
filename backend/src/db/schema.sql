@@ -84,6 +84,8 @@ CREATE TABLE IF NOT EXISTS loads (
   description    TEXT,
   zone_id        INTEGER REFERENCES zones (id) ON DELETE SET NULL,
   city_id        INTEGER REFERENCES cities (id) ON DELETE SET NULL,
+  origin_latitude DOUBLE PRECISION,
+  origin_longitude DOUBLE PRECISION,
   status         VARCHAR(20)  NOT NULL DEFAULT 'pending',
   cancel_reason  VARCHAR(200),
   follow_up      VARCHAR(20)  NOT NULL DEFAULT 'not_done',

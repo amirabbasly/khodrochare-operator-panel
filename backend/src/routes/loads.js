@@ -38,6 +38,7 @@ const LOAD_SELECT = `
   l.id, l.load_date, l.vehicle_name, l.customer_phone, l.car_problem, l.customer_name,
   l.rescuer_id, l.rescuer_name, r.phone AS rescuer_phone, l.address, l.description,
   l.zone_id, z.name AS zone_name, l.city_id, c.name AS city_name,
+  l.origin_latitude, l.origin_longitude,
   l.status, l.cancel_reason, l.follow_up, l.created_by,
   u.username AS created_by_username,
   l.amount_received, l.load_type, l.garage_dispatched,
@@ -273,6 +274,8 @@ const createSchema = z
     // شهر و محدوده به صورت متن آزف (تایپ اپراتور) هم پذیرفته می‌شود
     cityName: optionalText(80),
     zoneName: optionalText(80),
+    originLatitude: z.number().min(-90).max(90).nullable().optional(),
+    originLongitude: z.number().min(-180).max(180).nullable().optional(),
     status: statusEnum.optional().default('pending'),
     cancelReason: optionalText(200),
     followUp: followUpEnum.optional().default('not_done'),
@@ -289,6 +292,10 @@ const createSchema = z
   .refine((data) => data.status !== 'cancelled' || data.cancelReason, {
     message: 'برای ثبت بار کنسل‌شده، دلیل کنسلی را وارد کنید.',
     path: ['cancelReason'],
+  })
+  .refine((data) => data.cityName && data.zoneName && data.originLatitude != null && data.originLongitude != null, {
+    message: 'محدودهٔ بار را از موقعیت‌های پیشنهادی انتخاب کنید تا شهر خودکار ثبت شود.',
+    path: ['location'],
   });
 
 async function resolveLoadRelations(db, { cityId, zoneId, cityName, zoneName, rescuerId, rescuerName }) {
@@ -333,17 +340,17 @@ router.post(
     const created = await tx.one(
       `INSERT INTO loads
         (load_date, vehicle_name, customer_phone, car_problem, customer_name,
-         rescuer_id, rescuer_name, address, description, zone_id, city_id,
+         rescuer_id, rescuer_name, address, description, zone_id, city_id, origin_latitude, origin_longitude,
          status, cancel_reason, follow_up, created_by,
          amount_received, load_type, garage_dispatched, commission_rate, commission_amount,
          is_paid, paid_at, paid_by, paid_amount)
        VALUES ($1::date, $2::text, $3::text, $4::text, $5::text, $6::int, $7::text, $8::text,
-               $9::text, $10::int, $11::int, $12::text, $13::text, $14::text, $15::int,
-               $16::bigint, $17::text, $18::boolean, $19::numeric, $20::bigint,
-               $21::boolean,
-               CASE WHEN $21::boolean THEN NOW() ELSE NULL END,
-               CASE WHEN $21::boolean THEN $22::int ELSE NULL END,
-               CASE WHEN $21::boolean THEN $20::bigint ELSE NULL END)
+               $9::text, $10::int, $11::int, $12::double precision, $13::double precision, $14::text, $15::text, $16::text, $17::int,
+               $18::bigint, $19::text, $20::boolean, $21::numeric, $22::bigint,
+               $23::boolean,
+               CASE WHEN $23::boolean THEN NOW() ELSE NULL END,
+               CASE WHEN $23::boolean THEN $24::int ELSE NULL END,
+               CASE WHEN $23::boolean THEN $22::bigint ELSE NULL END)
        RETURNING id`,
       [
         loadDate,
@@ -357,6 +364,8 @@ router.post(
         data.description,
         relations.zoneId,
         relations.cityId,
+        data.originLatitude ?? null,
+        data.originLongitude ?? null,
         data.status,
         data.status === 'cancelled' ? data.cancelReason : null,
         data.followUp,
@@ -393,6 +402,8 @@ const updateSchema = z.object({
   zoneId: idSchema.nullish(),
   cityName: optionalText(80),
   zoneName: optionalText(80),
+  originLatitude: z.number().min(-90).max(90).nullable().optional(),
+  originLongitude: z.number().min(-180).max(180).nullable().optional(),
   status: statusEnum.optional(),
   cancelReason: optionalText(200),
   followUp: followUpEnum.optional(),
@@ -499,6 +510,8 @@ router.patch(
       car_problem: data.carProblem,
       customer_name: data.customerName,
       address: 'address' in req.body ? data.address : undefined,
+      origin_latitude: 'originLatitude' in req.body ? data.originLatitude : undefined,
+      origin_longitude: 'originLongitude' in req.body ? data.originLongitude : undefined,
       description: 'description' in req.body ? data.description : undefined,
       status: data.status,
       cancel_reason: nextStatus === 'cancelled' ? nextCancelReason : null,

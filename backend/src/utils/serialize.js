@@ -112,6 +112,8 @@ function publicLoad(row) {
     zoneName: row.zone_name || null,
     cityId: row.city_id,
     cityName: row.city_name || null,
+    originLatitude: row.origin_latitude === null || row.origin_latitude === undefined ? null : Number(row.origin_latitude),
+    originLongitude: row.origin_longitude === null || row.origin_longitude === undefined ? null : Number(row.origin_longitude),
     status: row.status,
     statusLabel: STATUS_LABELS[row.status] || row.status,
     cancelReason: row.cancel_reason,
