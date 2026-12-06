@@ -44,6 +44,7 @@ const LOAD_TYPE_LABELS = {
 
 function publicRescuer(row) {
   if (!row) return null;
+  const cityDisplay = value => value ? String(value).replace(/^(استان|شهرستان|شهر)\s+/u, '').trim() : null;
   return {
     workingHours: require('../services/workingHours').decodeHours(row.working_hours),
     appUserId: row.app_user_id || null,
@@ -52,7 +53,7 @@ function publicRescuer(row) {
     appVerificationStatus: row.verification_status || null,
     matchedAppVerificationStatus: row.matched_verification_status || null,
     appVerified: row.verification_status === 'APPROVED',
-    appCity: row.activity_city || null, appDistrict: row.activity_district || null,
+    appCity: cityDisplay(row.activity_city), appDistrict: row.activity_district || null,
     appSyncedAt: row.synced_at || null,
     id: row.id,
     firstName: row.first_name,
@@ -64,7 +65,9 @@ function publicRescuer(row) {
     zoneId: row.zone_id,
     zoneName: row.zone_name || null,
     cityId: row.city_id,
-    cityName: row.city_name || null,
+    cityName: cityDisplay(row.city_name),
+    activityLatitude: row.activity_latitude === null || row.activity_latitude === undefined ? null : Number(row.activity_latitude),
+    activityLongitude: row.activity_longitude === null || row.activity_longitude === undefined ? null : Number(row.activity_longitude),
     workTypes: row.merged_work_types ? JSON.parse(row.merged_work_types) : [row.work_type],
     workType: row.work_type,
     workTypeLabel: WORK_TYPE_LABELS[row.work_type] || row.work_type,

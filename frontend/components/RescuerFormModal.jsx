@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import WorkingHours from './WorkingHours';
 import { api } from '@/lib/api';
 import { WORK_TYPES } from '@/lib/constants';
@@ -17,17 +17,20 @@ const emptyForm = {
   plate: '',
   zoneName: '',
   cityName: '',
+  activityLatitude: null,
+  activityLongitude: null,
   workType: 'both',
   isActive: true,
   notes: '',
 };
 
-export default function RescuerFormModal({ open, onClose, onSaved, zones = [], initial = null }) {
+export default function RescuerFormModal({ open, onClose, onSaved, initial = null }) {
   const toast = useToast();
   const [form, setForm] = useState(emptyForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
 
   const isEdit = Boolean(initial?.id);
 
@@ -45,6 +48,8 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
         plate: initial.plate || '',
         zoneName: initial.zoneName || '',
         cityName: initial.cityName || '',
+        activityLatitude: initial.activityLatitude ?? null,
+        activityLongitude: initial.activityLongitude ?? null,
         workType: initial.workType || 'both',
         isActive: initial.isActive !== false,
         notes: initial.notes || '',
@@ -54,12 +59,24 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
     }
   }, [open, initial]);
 
-  // فقط برای پیشنهاد (datalist) — اپراتور آزادانه تایپ می‌کند
-  const zoneSuggestions = useMemo(() => zones.map((zone) => zone.name), [zones]);
-  const citySuggestions = useMemo(
-    () => zones.flatMap((zone) => zone.cities.map((city) => city.name)),
-    [zones]
-  );
+  async function detectActivityLocation() {
+    setFormError('');
+    if (!navigator.geolocation) { setFormError('موقعیت‌یابی این دستگاه در دسترس نیست.'); return; }
+    setLocationBusy(true);
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        const place = await api.post('/rescuers/resolve-location', { latitude: position.coords.latitude, longitude: position.coords.longitude });
+        if (!place.city) throw new Error('شهر از موقعیت انتخاب‌شده تشخیص داده نشد؛ کمی جابه‌جا شوید و دوباره تلاش کنید.');
+        const area = place.district || place.street || place.label || '';
+        setForm(current => ({ ...current, cityName: place.city, zoneName: area, activityLatitude: place.latitude, activityLongitude: place.longitude }));
+        setFieldErrors(current => ({ ...current, cityName: undefined, zoneName: undefined }));
+      } catch (error) { setFormError(error.message || 'تشخیص محدوده انجام نشد؛ دوباره تلاش کنید.'); }
+      finally { setLocationBusy(false); }
+    }, error => {
+      setLocationBusy(false);
+      setFormError(error.code === 1 ? 'برای تشخیص خودکار محدوده، اجازهٔ دسترسی به موقعیت مکانی را فعال کنید.' : error.code === 3 ? 'دریافت موقعیت بیش از حد طول کشید؛ دوباره تلاش کنید.' : 'موقعیت مکانی دریافت نشد؛ GPS دستگاه را بررسی کنید.');
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  }
 
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -76,6 +93,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
     if (!form.lastName.trim()) errors.lastName = 'نام خانوادگی الزامی است.';
     if (!form.vehicle.trim()) errors.vehicle = 'خودروی امدادگر الزامی است.';
     if (!form.plate.trim()) errors.plate = 'پلاک خودرو الزامی است.';
+    if (!isEdit && (!form.cityName.trim() || form.activityLatitude == null || form.activityLongitude == null)) errors.zoneName = 'ابتدا محدوده فعالیت را با دکمهٔ ثبت موقعیت مشخص کنید.';
     if (form.phone && !/^0\d{10}$/.test(normalizePhoneInput(form.phone))) {
       errors.phone = 'شماره تماس معتبر نیست.';
     }
@@ -94,6 +112,8 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
       plate: form.plate.trim(),
       zoneName: form.zoneName.trim() || null,
       cityName: form.cityName.trim() || null,
+      activityLatitude: form.activityLatitude,
+      activityLongitude: form.activityLongitude,
       workType: form.workType,
       isActive: form.isActive,
       notes: form.notes.trim() || null,
@@ -204,43 +224,12 @@ export default function RescuerFormModal({ open, onClose, onSaved, zones = [], i
           </select>
         </Field>
 
-        <Field
-          label="محدوده فعالیت"
-          error={fieldErrors.zoneName}
-          hint="محدوده را خودتان تایپ کنید؛ نام‌های موجود پیشنهاد می‌شوند."
-        >
-          <input
-            type="text"
-            list="rescuer-zone-suggestions"
-            placeholder="مثلاً محدوده‌ی مرکزی تهران"
-            value={form.zoneName}
-            onChange={(event) => update('zoneName', event.target.value)}
-          />
-          <datalist id="rescuer-zone-suggestions">
-            {zoneSuggestions.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </Field>
-
-        <Field
-          label="شهر فعالیت"
-          error={fieldErrors.cityName}
-          hint="شهر را خودتان تایپ کنید؛ اگر جدید باشد ساخته می‌شود."
-        >
-          <input
-            type="text"
-            list="rescuer-city-suggestions"
-            placeholder="مثلاً محمودآباد"
-            value={form.cityName}
-            onChange={(event) => update('cityName', event.target.value)}
-          />
-          <datalist id="rescuer-city-suggestions">
-            {citySuggestions.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </Field>
+        <section className="rescuer-auto-location field full" aria-label="ثبت خودکار محدوده فعالیت">
+          <div><strong>محدوده فعالیت</strong><p>دستگاه را در محدودهٔ فعالیت امدادگر قرار دهید؛ شهر، محدوده و مختصات جغرافیایی به‌صورت خودکار شناسایی و ذخیره می‌شود.</p></div>
+          <button type="button" className="btn btn-outline" onClick={detectActivityLocation} disabled={locationBusy || saving}>{locationBusy ? 'در حال تشخیص موقعیت…' : 'ثبت محدوده با موقعیت فعلی'}</button>
+          {form.cityName ? <div className="rescuer-location-result"><strong>{form.cityName}{form.zoneName ? ` · ${form.zoneName}` : ''}</strong><small>{form.activityLatitude != null && form.activityLongitude != null ? `موقعیت دقیق: ${Number(form.activityLatitude).toFixed(6)}، ${Number(form.activityLongitude).toFixed(6)}` : 'نشانی قبلی ذخیره شده؛ برای ثبت موقعیت دقیق، دکمهٔ بالا را بزنید.'}</small></div> : <small>برای امدادگر قدیمی هم با بازکردن و ویرایش حساب، موقعیت را ثبت کنید.</small>}
+          {(fieldErrors.cityName || fieldErrors.zoneName) && <span className="field-error">{fieldErrors.cityName || fieldErrors.zoneName}</span>}
+        </section>
 
         <WorkingHours value={form.workingHours} onChange={value=>update('workingHours',value)} disabled={saving}/>
         <Field label="توضیحات" error={fieldErrors.notes} className="full">

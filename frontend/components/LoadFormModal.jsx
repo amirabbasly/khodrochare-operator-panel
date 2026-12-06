@@ -294,7 +294,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
               onChange={(event) => update('rescuerName', event.target.value)}
             />
           ) : (
-            <RescuerSearch cityName={form.cityName} value={form.rescuerId} selectedName={form.rescuerName||initial?.rescuerName} onSelect={item=>setForm(old=>({...old,rescuerId:item?String(item.id):'',rescuerName:item?.fullName||''}))} onManual={()=>{setManualRescuer(true);update('rescuerId','');}}/>
+            <RescuerSearch value={form.rescuerId} selectedName={form.rescuerName||initial?.rescuerName} onSelect={item=>setForm(old=>({...old,rescuerId:item?String(item.id):'',rescuerName:item?.fullName||''}))} onManual={()=>{setManualRescuer(true);update('rescuerId','');}}/>
           )}
           {manualRescuer ? (
             <button

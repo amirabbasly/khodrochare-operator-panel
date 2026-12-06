@@ -31,7 +31,7 @@ router.use(authRequired);
 const RESCUER_SELECT = `
   al.app_user_id, al.verification_status, al.activity_city, al.activity_district, al.synced_at,
   r.id, r.first_name, r.last_name, r.phone, r.vehicle, r.plate,
-  r.zone_id, r.city_id, r.work_type, r.merged_work_types, r.is_active, r.working_hours, r.notes, r.created_at, r.updated_at,
+  r.zone_id, r.city_id, r.activity_latitude, r.activity_longitude, r.work_type, r.merged_work_types, r.is_active, r.working_hours, r.notes, r.created_at, r.updated_at,
   z.name AS zone_name,
   c.name AS city_name,
   COALESCE(s.total_loads, 0)     AS total_loads,
@@ -76,6 +76,8 @@ const baseSchema = z.object({
   // اپراتور شهر و محدوده را خودش تایپ می‌کند (ورودی متنی، نه انتخاب از فهرست)
   zoneName: optionalText(80),
   cityName: optionalText(80),
+  activityLatitude: z.number().min(-90).max(90).nullable().optional(),
+  activityLongitude: z.number().min(-180).max(180).nullable().optional(),
   workType: workTypeEnum,
   isActive: z.boolean().optional(),
   notes: optionalText(500),
@@ -85,7 +87,7 @@ const createSchema = baseSchema;
 
 const updateSchema = baseSchema.partial();
 
-const LOCATION_FIELDS = ['zoneId', 'cityId', 'zoneName', 'cityName'];
+const LOCATION_FIELDS = ['zoneId', 'cityId', 'zoneName', 'cityName', 'activityLatitude', 'activityLongitude'];
 
 function hasLocationInput(body) {
   return LOCATION_FIELDS.some((field) => field in body);
@@ -194,6 +196,11 @@ router.post('/merge-duplicates',adminOnly,asyncHandler(async(req,res)=>{
 router.get('/suggestions',asyncHandler(async(req,res)=>{
  const result=await require('../services/dispatchDirectory').suggest(await getDb(),req.user,req.query);res.json(result);
 }));
+router.post('/resolve-location',asyncHandler(async(req,res)=>{
+ const point=parse(z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180)}).strict(),req.body);
+ const result=await require('../services/superAppClient').callOperator(req.user,'/locations/reverse',{method:'POST',body:point,timeoutMs:10000});
+ res.json(result);
+}));
 router.post('/application-select',asyncHandler(async(req,res)=>{
  const {appUserId}=parse(z.object({appUserId:z.string().uuid()}),req.body);
  const source=require('../services/superAppClient');
@@ -259,8 +266,8 @@ router.post(
 
     const created = await db.one(
       `INSERT INTO rescuers
-        (first_name, last_name, phone, vehicle, plate, zone_id, city_id, work_type, is_active, notes, working_hours)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        (first_name, last_name, phone, vehicle, plate, zone_id, city_id, activity_latitude, activity_longitude, work_type, is_active, notes, working_hours)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING id`,
       [
         data.firstName,
@@ -270,6 +277,8 @@ router.post(
         data.plate,
         location.zoneId,
         location.cityId,
+        data.activityLatitude ?? null,
+        data.activityLongitude ?? null,
         data.workType,
         data.isActive !== false,
         data.notes,
@@ -305,6 +314,8 @@ router.patch(
       location = {
         city_id: wantsCity ? resolved.cityId : current.city_id || null,
         zone_id: resolved.zoneId ?? (wantsCity ? null : current.zone_id || null),
+        activity_latitude: data.activityLatitude ?? current.activity_latitude ?? null,
+        activity_longitude: data.activityLongitude ?? current.activity_longitude ?? null,
       };
     }
 
@@ -319,6 +330,8 @@ router.patch(
       merged_work_types: data.workType && data.workType !== current.work_type ? JSON.stringify([data.workType]) : undefined,
       is_active: typeof data.isActive === 'boolean' ? data.isActive : undefined,
       notes: 'notes' in req.body ? data.notes : undefined,
+      activity_latitude: 'activityLatitude' in req.body ? data.activityLatitude : undefined,
+      activity_longitude: 'activityLongitude' in req.body ? data.activityLongitude : undefined,
       ...location,
     });
 

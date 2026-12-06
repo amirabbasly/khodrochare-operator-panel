@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS rescuers (
   plate       VARCHAR(30) NOT NULL,
   zone_id     INTEGER REFERENCES zones (id) ON DELETE SET NULL,
   city_id     INTEGER REFERENCES cities (id) ON DELETE SET NULL,
+  activity_latitude DOUBLE PRECISION,
+  activity_longitude DOUBLE PRECISION,
   work_type   VARCHAR(20) NOT NULL DEFAULT 'both',
   is_active   BOOLEAN     NOT NULL DEFAULT TRUE,
   notes       TEXT,

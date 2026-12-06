@@ -2,17 +2,17 @@
 
 const { ApiError } = require('./http');
 
-/**
- * اپراتور، شهر و محدوده را خودش تایپ می‌کند (نه انتخاب از لیست).
- * این ماژول نام‌های تایپ‌شده را به رکوردهای zones / cities تبدیل می‌کند تا
- * آمارگیری بر اساس منطقه همچنان دقیق بماند.
- */
+/** تبدیل شهر و محدودهٔ تشخیص‌داده‌شده به رکوردهای zones / cities برای حفظ آمار منطقه‌ای. */
 
 function cleanName(value) {
   const text = String(value ?? '')
     .replace(/\s+/g, ' ')
     .trim();
   return text ? text.slice(0, 80) : null;
+}
+
+function cleanCityName(value) {
+  return cleanName(value)?.replace(/^(استان|شهرستان|شهر)\s+/u, '') || null;
 }
 
 const UNKNOWN_ZONE = 'نامشخص';
@@ -35,7 +35,7 @@ async function findOrCreateZone(db, rawName) {
 }
 
 async function findOrCreateCity(db, { name, zoneId }) {
-  const cityName = cleanName(name);
+  const cityName = cleanCityName(name);
   if (!cityName) return null;
 
   const existing = await db.one('SELECT id, zone_id FROM cities WHERE name = $1', [cityName]);
@@ -102,4 +102,4 @@ async function resolveLocation(db, { zoneId = null, cityId = null, zoneName = nu
   return { cityId: resolvedCityId, zoneId: resolvedZoneId };
 }
 
-module.exports = { cleanName, findOrCreateZone, findOrCreateCity, resolveLocation, UNKNOWN_ZONE };
+module.exports = { cleanName, cleanCityName, findOrCreateZone, findOrCreateCity, resolveLocation, UNKNOWN_ZONE };

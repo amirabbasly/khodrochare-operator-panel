@@ -138,7 +138,7 @@ function PanelRescuers() {
         <div>
           <h1 className="page-title">امدادگران</h1>
           <p className="page-description">
-            اطلاعات خودرو، محدوده‌ی فعالیت و نوع خدمت امدادگران — جست‌وجو با نام، شهر یا پلاک
+            اطلاعات خودرو و محدودهٔ فعالیت امدادگران — جست‌وجو با نام، محدوده یا پلاک
           </p>
         </div>
         <div className="page-actions">{isAdmin&&<button className="btn btn-outline" disabled={busy} onClick={synchronize}>یکپارچه‌سازی و حذف تکراری‌ها</button>}
@@ -180,7 +180,7 @@ function PanelRescuers() {
           <SearchInput
             value={searchInput}
             onChange={setSearchInput}
-            placeholder="جست‌وجو: نام امدادگر، شهر، محدوده، پلاک، خودرو…"
+            placeholder="جست‌وجو: نام امدادگر، محدوده، پلاک یا خودرو…"
           />
 
           <select
