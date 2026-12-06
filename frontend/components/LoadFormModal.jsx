@@ -290,14 +290,14 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
           />
         </Field>
 
-        <Field label="محدوده و نشانی بار" required error={fieldErrors.location} className="full" hint="نام محله یا نشانی را بنویسید تا شهر و محدوده خودکار تشخیص داده شود.">
+        <Field label="محدوده و نشانی بار" required error={fieldErrors.location} className="full" hint="نام محله را وارد کنید؛ اگر نام در چند شهر مشترک باشد، شهر را هم بنویسید. شهر و محدوده خودکار تشخیص داده می‌شوند.">
           <div className="location-search-row">
-            <input type="text" value={locationQuery} placeholder="مثلاً سعادت‌آباد، تهران" onChange={(event) => { setLocationQuery(event.target.value); setLocationOptions([]); setLocationError(''); setForm((current) => ({ ...current, cityName: '', zoneName: '', originLatitude: null, originLongitude: null, address: '', rescuerId: '', rescuerName: '' })); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchLocation(); } }} />
+            <input type="text" value={locationQuery} placeholder="مثلاً تجریش یا سعادت‌آباد" onChange={(event) => { setLocationQuery(event.target.value); setLocationOptions([]); setLocationError(''); setForm((current) => ({ ...current, cityName: '', zoneName: '', originLatitude: null, originLongitude: null, address: '', rescuerId: '', rescuerName: '' })); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchLocation(); } }} />
             <button type="button" className="btn btn-outline" onClick={() => void searchLocation()} disabled={locationBusy}>{locationBusy ? 'در حال جست‌وجو…' : 'جست‌وجوی محدوده'}</button>
             <button type="button" className="btn btn-ghost" onClick={detectCurrentLocation} disabled={locationBusy}>موقعیت فعلی</button>
           </div>
           {locationError ? <span className="field-error" role="alert">{locationError}</span> : null}
-          {locationOptions.length ? <div className="location-options" role="listbox" aria-label="موقعیت‌های پیشنهادی">{locationOptions.map((place) => <button key={place.id || `${place.latitude}-${place.longitude}`} type="button" role="option" className="location-option" onClick={() => selectLocation(place)}><strong>{place.district || place.street || 'محدوده'}</strong><span>{place.city || place.province} · {place.label}</span></button>)}</div> : null}
+          {locationOptions.length ? <div className="location-options" role="listbox" aria-label="موقعیت‌های پیشنهادی">{locationOptions.map((place) => <button key={place.id || `${place.latitude}-${place.longitude}`} type="button" role="option" className="location-option" onClick={() => selectLocation(place)}><strong>{place.district || place.street || 'محدوده'}</strong><span><strong>{place.city || 'شهر نامشخص'}</strong>{place.province ? ` · استان ${place.province}` : ''}{place.district ? ` · ${place.district}` : ''}<br />{place.label}</span></button>)}</div> : null}
           {form.cityName && form.zoneName ? <div className="location-detected"><strong>شهر: {form.cityName}</strong><span>محدوده: {form.zoneName}</span><span>{form.address}</span></div> : null}
         </Field>
 

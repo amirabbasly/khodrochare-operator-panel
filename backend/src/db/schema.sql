@@ -37,6 +37,18 @@ CREATE TABLE IF NOT EXISTS cities (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS iran_locations (
+  id SERIAL PRIMARY KEY,
+  province_name VARCHAR(80) NOT NULL,
+  city_name VARCHAR(100) NOT NULL,
+  area_name VARCHAR(120) NOT NULL DEFAULT '',
+  aliases TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (province_name, city_name, area_name)
+);
+CREATE INDEX IF NOT EXISTS idx_iran_locations_city ON iran_locations(city_name);
+CREATE INDEX IF NOT EXISTS idx_iran_locations_area ON iran_locations(area_name);
+
 CREATE TABLE IF NOT EXISTS partner_locations (
  id SERIAL PRIMARY KEY,
  kind VARCHAR(30) NOT NULL CHECK(kind IN ('PARTS_DEALER','WORKSHOP')),

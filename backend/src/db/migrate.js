@@ -23,6 +23,7 @@ async function ensureColumn(db, table, column, definition) {
 async function migrate({ quiet = false } = {}) {
   const db = await getDb();
   await runSchema(db);
+  await require('../services/iranGeography').seedIranGeography(db);
 
   await ensureColumn(db, 'rescuers', 'merged_work_types', 'TEXT');
   await ensureColumn(db, 'rescuers', 'working_hours', 'TEXT');
