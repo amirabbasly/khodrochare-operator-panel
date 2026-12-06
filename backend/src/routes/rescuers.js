@@ -154,11 +154,24 @@ router.get(
     );
 
     let appStatusStale=false;
-    const unlinkedPhones=[...new Set(rows.filter(row=>!row.app_user_id&&row.phone).map(row=>row.phone))];
-    if(unlinkedPhones.length){try{const response=await require('../services/superAppClient').callOperator(req.user,'/driver-verifications?status=ALL&limit=50&phones='+encodeURIComponent(unlinkedPhones.join(',')),{timeoutMs:5000});const matches=new Map((response.items||[]).map(item=>[require('../services/rescuerMerge').normalizePhone(item.phone),item]));for(const row of rows){const matched=matches.get(require('../services/rescuerMerge').normalizePhone(row.phone));if(matched){row.matched_app_user_id=matched.id;row.matched_verification_status=matched.verificationStatus;row.activity_city=matched.activityCity||row.activity_city;row.activity_district=matched.activityDistrict||row.activity_district;}}}catch{appStatusStale=true;}}
     const appIds=rows.map(row=>row.app_user_id).filter(Boolean),liveStatus=new Map();
     if(appIds.length){try{for(let index=0;index<appIds.length;index+=50){const result=await require('../services/superAppClient').callOperator(req.user,'/driver-dispatch?ids='+appIds.slice(index,index+50).join(','),{timeoutMs:3000});for(const item of result.items)liveStatus.set(item.id,item);}
       for(const row of rows){if(!row.app_user_id)continue;const live=liveStatus.get(row.app_user_id);if(live)row.verification_status=live.verificationStatus;else{row.app_user_id=null;row.verification_status=null;}}
+    }catch{appStatusStale=true;}}
+    const normalizePhone=require('../services/rescuerMerge').normalizePhone,unlinkedPhones=[...new Set(rows.filter(row=>!row.app_user_id&&row.phone).map(row=>normalizePhone(row.phone)).filter(Boolean))];
+    if(unlinkedPhones.length){try{
+      const source=require('../services/superAppClient'),requested=new Set(unlinkedPhones);
+      const response=await source.callOperator(req.user,'/driver-verifications?status=ALL&limit=50&phones='+encodeURIComponent(unlinkedPhones.join(',')),{timeoutMs:5000});
+      let candidates=response.items||[];
+      // Older API builds ignore the phones query parameter. Fall back to its
+      // established single-query search so manually entered drivers still match.
+      const ignoredBatch=candidates.some(item=>!requested.has(normalizePhone(item.phone)))||(!candidates.length&&Number(response.pagination?.total||0)>0);
+      if(ignoredBatch){
+        const found=await Promise.all(unlinkedPhones.map(phone=>source.callOperator(req.user,'/driver-verifications?status=ALL&limit=50&q='+encodeURIComponent(phone),{timeoutMs:5000}).catch(()=>null)));
+        candidates=found.flatMap(value=>value?.items||[]);
+      }
+      const matches=new Map(candidates.filter(item=>requested.has(normalizePhone(item.phone))).map(item=>[normalizePhone(item.phone),item]));
+      for(const row of rows){const matched=matches.get(normalizePhone(row.phone));if(matched){row.matched_app_user_id=matched.id;row.matched_verification_status=matched.verificationStatus;row.activity_city=matched.activityCity||row.activity_city;row.activity_district=matched.activityDistrict||row.activity_district;}}
     }catch{appStatusStale=true;}}
     res.json({
       appStatusStale,
