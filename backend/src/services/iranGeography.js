@@ -74,7 +74,11 @@ function matchCatalog(query, rows) {
 }
 
 async function seedIranGeography(db) {
-  const rows = cities.filter(row => !row.area || !AREA_FRAGMENTS.has(normalize(row.area)));
+  const unique = new Map();
+  for (const row of cities.filter(row => !row.area || !AREA_FRAGMENTS.has(normalize(row.area)))) {
+    unique.set(JSON.stringify([row.province, row.city, row.area]), row);
+  }
+  const rows = [...unique.values()];
   const params = [];
   const values = rows.map((row, index) => {
     const base = index * 4;
