@@ -2493,3 +2493,25 @@ a.stat-link:focus-visible {
 .rescuer-search [role=alert]{margin:0;padding:9px 11px;border:1px solid #f0c7c2;border-radius:9px;background:#fff5f3;font-size:11px}
 .modal-body #load-form .load-rescuer-box>.field.full{grid-column:1/-1}
 @media(max-width:650px){.modal-body #load-form .load-customer-box,.modal-body #load-form .load-rescuer-box{padding:12px;gap:11px}.load-section-heading h3{font-size:13px}.rescuer-search{padding:11px}}
+
+/* Simplified load form hierarchy: one customer section, one full-width rescuer section */
+.modal-body #load-form .form-tab-panel{gap:16px}
+.modal-body #load-form .form-tab-panel>.field{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.modal-body #load-form .form-tab-panel>.load-date-field{padding:12px 14px;border:1px solid #e0e6ea;border-radius:12px;background:#fff}
+.modal-body #load-form .load-customer-box,.modal-body #load-form .load-rescuer-box{gap:14px;padding:18px;border:1px solid #e0e6ea;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(19,48,64,.035)}
+.modal-body #load-form .load-customer-box{border-top:1px solid #e0e6ea}
+.modal-body #load-form .load-rescuer-box{border-top:1px solid #d9e4e8;background:#f8fafb}
+.modal-body #load-form .load-section-heading{gap:10px;padding:0 0 11px;border-bottom:1px solid #edf0f2}
+.modal-body #load-form .load-section-icon{width:30px;height:30px;flex-basis:30px;border-radius:9px;background:#fff2e8;color:#c65a1d}
+.modal-body #load-form .load-rescuer-box .load-section-icon{background:#e9f2f5;color:#326b80}
+.modal-body #load-form .load-customer-grid{grid-template-columns:minmax(0,1fr);gap:13px}
+.modal-body #load-form .load-customer-grid>.field{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.modal-body #load-form .load-customer-grid>.field label,.modal-body #load-form .load-rescuer-box>.field>label{margin-bottom:1px;color:#364c59;font-size:12px;font-weight:700}
+.modal-body #load-form .load-customer-grid>.field input,.modal-body #load-form .load-customer-grid>.field select,.modal-body #load-form .load-customer-grid>.field textarea{min-height:44px;border-color:#d9e1e5;border-radius:10px;background:#fff}
+.modal-body #load-form .load-rescuer-box>.field{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.modal-body #load-form .load-rescuer-box .rescuer-search{gap:10px;padding:14px;border:1px solid #e0e6ea;border-radius:12px;background:#fff}
+.modal-body #load-form .load-rescuer-box .rescuer-search-heading{padding-bottom:8px}
+.modal-body #load-form .load-rescuer-box>.field>button.btn-outline{width:100%;margin-top:2px;border-color:#d4dfe4;border-radius:10px;background:#fff;color:#365464;box-shadow:none}
+.modal-body #load-form .load-rescuer-box>.field>button.btn-outline:hover:not(:disabled){border-color:#c65a1d;background:#fff7f0;color:#a74712}
+.modal-body #load-form .load-rescuer-box>.field.full{grid-column:1/-1}
+@media(max-width:650px){.modal-body #load-form .load-customer-box,.modal-body #load-form .load-rescuer-box{padding:14px}.modal-body #load-form .form-tab-panel{gap:12px}}
