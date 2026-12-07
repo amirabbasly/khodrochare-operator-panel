@@ -35,6 +35,21 @@ test('جست‌وجوی محدوده برای ثبت امدادگر شهر را 
   assert.ok(places.some((place) => place.city === 'تهران' && (place.district === 'میدان تجریش' || place.district === 'تجریش')));
 });
 
+test('شعاع پوشش امدادگر ذخیره می‌شود و از ۶۰ کیلومتر بیشتر نمی‌شود', async () => {
+  const created = await request(app)
+    .post('/api/rescuers')
+    .set('Authorization', `Bearer ${operatorToken}`)
+    .send({ ...validRescuer(), activityRadiusKm: 60 });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.item.activityRadiusKm, 60);
+
+  const outOfRange = await request(app)
+    .post('/api/rescuers')
+    .set('Authorization', `Bearer ${operatorToken}`)
+    .send({ ...validRescuer(), activityRadiusKm: 61 });
+  assert.equal(outOfRange.status, 400);
+});
+
 let phoneSequence=34450;
 const validRescuer = () => ({
   firstName: 'کامبیز',

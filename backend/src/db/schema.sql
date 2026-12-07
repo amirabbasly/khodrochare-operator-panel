@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS rescuers (
   city_id     INTEGER REFERENCES cities (id) ON DELETE SET NULL,
   activity_latitude DOUBLE PRECISION,
   activity_longitude DOUBLE PRECISION,
+  activity_radius_km INTEGER NOT NULL DEFAULT 60 CHECK (activity_radius_km BETWEEN 1 AND 60),
   work_type   VARCHAR(20) NOT NULL DEFAULT 'both',
   is_active   BOOLEAN     NOT NULL DEFAULT TRUE,
   notes       TEXT,

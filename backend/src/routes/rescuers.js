@@ -31,7 +31,7 @@ router.use(authRequired);
 const RESCUER_SELECT = `
   al.app_user_id, al.verification_status, al.activity_city, al.activity_district, al.synced_at,
   r.id, r.first_name, r.last_name, r.phone, r.vehicle, r.plate,
-  r.zone_id, r.city_id, r.activity_latitude, r.activity_longitude, r.work_type, r.merged_work_types, r.is_active, r.working_hours, r.notes, r.created_at, r.updated_at,
+  r.zone_id, r.city_id, r.activity_latitude, r.activity_longitude, r.activity_radius_km, r.work_type, r.merged_work_types, r.is_active, r.working_hours, r.notes, r.created_at, r.updated_at,
   z.name AS zone_name,
   c.name AS city_name,
   COALESCE(s.total_loads, 0)     AS total_loads,
@@ -78,6 +78,7 @@ const baseSchema = z.object({
   cityName: optionalText(80),
   activityLatitude: z.number().min(-90).max(90).nullable().optional(),
   activityLongitude: z.number().min(-180).max(180).nullable().optional(),
+  activityRadiusKm: z.number().int().min(1).max(60).optional().default(60),
   workType: workTypeEnum,
   isActive: z.boolean().optional(),
   notes: optionalText(500),
@@ -87,7 +88,7 @@ const createSchema = baseSchema;
 
 const updateSchema = baseSchema.partial();
 
-const LOCATION_FIELDS = ['zoneId', 'cityId', 'zoneName', 'cityName', 'activityLatitude', 'activityLongitude'];
+const LOCATION_FIELDS = ['zoneId', 'cityId', 'zoneName', 'cityName', 'activityLatitude', 'activityLongitude', 'activityRadiusKm'];
 
 function hasLocationInput(body) {
   return LOCATION_FIELDS.some((field) => field in body);
@@ -291,8 +292,8 @@ router.post(
 
     const created = await db.one(
       `INSERT INTO rescuers
-        (first_name, last_name, phone, vehicle, plate, zone_id, city_id, activity_latitude, activity_longitude, work_type, is_active, notes, working_hours)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        (first_name, last_name, phone, vehicle, plate, zone_id, city_id, activity_latitude, activity_longitude, activity_radius_km, work_type, is_active, notes, working_hours)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING id`,
       [
         data.firstName,
@@ -304,6 +305,7 @@ router.post(
         location.cityId,
         data.activityLatitude ?? null,
         data.activityLongitude ?? null,
+        data.activityRadiusKm ?? 60,
         data.workType,
         data.isActive !== false,
         data.notes,
@@ -357,6 +359,7 @@ router.patch(
       notes: 'notes' in req.body ? data.notes : undefined,
       activity_latitude: 'activityLatitude' in req.body ? data.activityLatitude : undefined,
       activity_longitude: 'activityLongitude' in req.body ? data.activityLongitude : undefined,
+      activity_radius_km: 'activityRadiusKm' in req.body ? data.activityRadiusKm : undefined,
       ...location,
     });
 

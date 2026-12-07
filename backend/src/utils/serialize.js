@@ -75,6 +75,7 @@ function publicRescuer(row) {
     cityName: cityDisplay(row.city_name),
     activityLatitude: row.activity_latitude === null || row.activity_latitude === undefined ? null : Number(row.activity_latitude),
     activityLongitude: row.activity_longitude === null || row.activity_longitude === undefined ? null : Number(row.activity_longitude),
+    activityRadiusKm: Number(row.activity_radius_km || 60),
     workTypes: row.merged_work_types ? JSON.parse(row.merged_work_types) : [row.work_type],
     workType: row.work_type,
     workTypeLabel: WORK_TYPE_LABELS[row.work_type] || row.work_type,

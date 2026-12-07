@@ -29,6 +29,7 @@ async function migrate({ quiet = false } = {}) {
   await ensureColumn(db, 'rescuers', 'working_hours', 'TEXT');
   await ensureColumn(db, 'rescuers', 'activity_latitude', 'DOUBLE PRECISION');
   await ensureColumn(db, 'rescuers', 'activity_longitude', 'DOUBLE PRECISION');
+  await ensureColumn(db, 'rescuers', 'activity_radius_km', 'INTEGER NOT NULL DEFAULT 60');
   // Keep legacy province-prefixed city values, but normalize them to the actual city name.
   const legacyCities = (await db.many('SELECT id,name FROM cities ORDER BY id')).filter(row => /^(استان|شهرستان|شهر)\s+/u.test(row.name));
   for (const legacy of legacyCities) {

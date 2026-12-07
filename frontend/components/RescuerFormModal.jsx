@@ -7,6 +7,7 @@ import { WORK_TYPES } from '@/lib/constants';
 import { normalizePhoneInput } from '@/lib/format';
 import { Field, Modal } from '@/components/ui';
 import { useToast } from '@/components/ToastProvider';
+import RescuerCoverageMap from './RescuerCoverageMap';
 
 const emptyForm = {
   workingHours: null,
@@ -19,6 +20,7 @@ const emptyForm = {
   cityName: '',
   activityLatitude: null,
   activityLongitude: null,
+  activityRadiusKm: 60,
   workType: 'both',
   isActive: true,
   notes: '',
@@ -34,6 +36,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
   const [locationQuery, setLocationQuery] = useState('');
   const [locationOptions, setLocationOptions] = useState([]);
   const [locationError, setLocationError] = useState('');
+  const [alertError, setAlertError] = useState('');
 
   const isEdit = Boolean(initial?.id);
 
@@ -43,6 +46,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
     setFormError('');
     setLocationError('');
     setLocationOptions([]);
+    setAlertError('');
     if (initial) {
       setForm({
         workingHours: initial.workingHours || null,
@@ -55,6 +59,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
         cityName: initial.cityName || '',
         activityLatitude: initial.activityLatitude ?? null,
         activityLongitude: initial.activityLongitude ?? null,
+        activityRadiusKm: initial.activityRadiusKm ?? 60,
         workType: initial.workType || 'both',
         isActive: initial.isActive !== false,
         notes: initial.notes || '',
@@ -70,6 +75,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
     setForm((current) => ({ ...current, [key]: value }));
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
     setFormError('');
+    setAlertError('');
   };
 
   async function searchActivityLocation() {
@@ -110,39 +116,32 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
     setFormError('');
   }
 
-  const detectActivityLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationError('موقعیت‌یابی در این دستگاه در دسترس نیست؛ نام شهر و محدوده را جست‌وجو کنید.');
-      return;
-    }
+  async function selectMapPoint(point) {
+    setForm((current) => ({ ...current, activityLatitude: point.latitude, activityLongitude: point.longitude }));
     setLocationBusy(true);
     setLocationError('');
-    navigator.geolocation.getCurrentPosition(async (position) => {
-      try {
-        const place = await api.post('/rescuers/resolve-location', {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        });
-        if (!place.city) throw new Error('شهر از موقعیت فعلی تشخیص داده نشد؛ محدوده را جست‌وجو کنید.');
-        selectActivityLocation({ ...place, latitude: position.coords.latitude, longitude: position.coords.longitude });
-      } catch (error) {
-        setLocationError(error.message || 'تشخیص موقعیت انجام نشد؛ محدوده را جست‌وجو کنید.');
-      } finally {
-        setLocationBusy(false);
+    try {
+      const place = await api.post('/rescuers/resolve-location', point);
+      if (place.city) {
+        setForm((current) => ({ ...current, cityName: place.city, zoneName: place.district || place.street || current.zoneName, activityLatitude: point.latitude, activityLongitude: point.longitude }));
+        setLocationQuery([place.city, place.district || place.street].filter(Boolean).join('، '));
+        setFieldErrors((current) => ({ ...current, cityName: undefined, zoneName: undefined }));
+      } else {
+        setLocationError('نقطه روی نقشه انتخاب شد؛ برای تشخیص شهر، ابتدا نام شهر یا محله را جست‌وجو و نتیجه را انتخاب کنید.');
       }
-    }, (error) => {
+    } catch (error) {
+      setLocationError(`${error.message || 'موقعیت روی نقشه ثبت شد.'} نقطه ذخیره شد؛ اگر شهر تشخیص داده نشد، نام محله را جست‌وجو و انتخاب کنید.`);
+    } finally {
       setLocationBusy(false);
-      setLocationError(error.code === 1
-        ? 'اجازهٔ موقعیت مکانی داده نشد؛ نام شهر و محدوده را جست‌وجو کنید.'
-        : 'موقعیت فعلی دریافت نشد؛ نام شهر و محدوده را جست‌وجو کنید.');
-    }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 });
-  };
+    }
+  }
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (saving) return;
     setFormError('');
     setFieldErrors({});
+    setAlertError('');
 
     const errors = {};
     if (!form.firstName.trim()) errors.firstName = 'نام امدادگر را وارد کنید.';
@@ -154,7 +153,9 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
     if (form.phone && !/^0\d{10}$/.test(normalizePhoneInput(form.phone))) errors.phone = 'شماره تماس باید ۱۱ رقم و با ۰۹ شروع شود.';
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
+      const errorList = Object.values(errors).join('، ');
       setFormError('ثبت انجام نشد؛ موارد مشخص‌شده را کامل کنید.');
+      setAlertError(errorList);
       return;
     }
 
@@ -170,6 +171,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
       cityName: form.cityName.trim(),
       activityLatitude: form.activityLatitude,
       activityLongitude: form.activityLongitude,
+      activityRadiusKm: form.activityRadiusKm,
       workType: form.workType,
       isActive: form.isActive,
       notes: form.notes.trim() || null,
@@ -190,6 +192,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
       });
       setFieldErrors(mapped);
       setFormError(error.message || 'ثبت امدادگر انجام نشد. دوباره تلاش کنید.');
+      setAlertError(error.message || 'ثبت امدادگر انجام نشد. دوباره تلاش کنید.');
     } finally {
       setSaving(false);
     }
@@ -205,7 +208,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
         <>
           {formError ? <span className="modal-note" role="alert" style={{ color: 'var(--danger)', flex: '1 1 100%' }}>{formError}</span> : null}
           <button type="button" className="btn btn-outline" onClick={onClose} disabled={saving}>انصراف</button>
-          <button type="submit" form="rescuer-form" className="btn btn-primary" disabled={saving}>
+          <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
             {saving ? <span className="spinner light" /> : null}
             {saving ? 'در حال ثبت…' : isEdit ? 'ذخیره تغییرات' : 'ثبت امدادگر'}
           </button>
@@ -237,7 +240,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
         <section className="rescuer-auto-location field full" aria-label="محدوده فعالیت">
           <div>
             <strong>محدودهٔ فعالیت</strong>
-            <p>نام محله یا شهر را جست‌وجو کنید تا شهر و محدوده به‌صورت خودکار تشخیص داده شود. مختصات دقیق اختیاری است.</p>
+            <p>محدوده را با جست‌وجوی نام محله یا انتخاب نقطه روی نقشه مشخص کنید. شهر از محدوده تشخیص داده می‌شود و شعاع پوشش تا ۶۰ کیلومتر قابل تنظیم است.</p>
           </div>
           <div className="location-search-row">
             <input
@@ -254,9 +257,6 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
             />
             <button type="button" className="btn btn-outline" onClick={() => void searchActivityLocation()} disabled={locationBusy || saving}>
               {locationBusy ? 'در حال جست‌وجو…' : 'جست‌وجوی محدوده'}
-            </button>
-            <button type="button" className="btn btn-outline" onClick={detectActivityLocation} disabled={locationBusy || saving} aria-label="تشخیص با GPS">
-              موقعیت فعلی
             </button>
           </div>
           {locationError ? <span className="field-error" role="alert">{locationError}</span> : null}
@@ -277,6 +277,12 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
             </div>
           ) : null}
           {(fieldErrors.cityName || fieldErrors.zoneName) ? <span className="field-error" role="alert">{fieldErrors.cityName || fieldErrors.zoneName}</span> : null}
+          <div className="rescuer-radius-control">
+            <label htmlFor="rescuer-radius">شعاع محدودهٔ فعالیت: <strong>{form.activityRadiusKm} کیلومتر</strong></label>
+            <input id="rescuer-radius" type="range" min="1" max="60" step="1" value={form.activityRadiusKm} onChange={(event) => update('activityRadiusKm', Number(event.target.value))} />
+            <div className="rescuer-radius-scale"><span>۱ کیلومتر</span><span>۶۰ کیلومتر</span></div>
+          </div>
+          <RescuerCoverageMap latitude={form.activityLatitude} longitude={form.activityLongitude} radiusKm={form.activityRadiusKm} onPick={selectMapPoint} />
         </section>
 
         <WorkingHours value={form.workingHours} onChange={(value) => update('workingHours', value)} disabled={saving} />
@@ -290,6 +296,16 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
           </label>
         </div>
       </form>
+      {alertError ? (
+        <div className="rescuer-swal-backdrop" role="presentation">
+          <section className="rescuer-swal" role="alertdialog" aria-modal="true" aria-labelledby="rescuer-swal-title" aria-describedby="rescuer-swal-message">
+            <span className="rescuer-swal-icon" aria-hidden="true">!</span>
+            <h2 id="rescuer-swal-title">امکان ثبت امدادگر نیست</h2>
+            <p id="rescuer-swal-message">{alertError}</p>
+            <button type="button" className="btn btn-primary" onClick={() => setAlertError('')}>متوجه شدم</button>
+          </section>
+        </div>
+      ) : null}
     </Modal>
   );
 }
