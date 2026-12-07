@@ -2426,3 +2426,41 @@ a.stat-link:focus-visible {
 .form-tab-hint{grid-column:1/-1;margin:0;padding:14px;border:1px dashed #d9e1e6;border-radius:12px;background:#f8fafb;color:#687984;font-size:13px;line-height:1.8}
 @keyframes form-panel-in{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){.form-tabs{margin-bottom:12px}.form-tab{min-height:44px;padding-inline:12px}.form-tab-panel{gap:12px}}
+
+/* Clearer, card-based layout for load and rescuer entry dialogs */
+.modal:has(#load-form),.modal:has(#rescuer-form){border:1px solid #e2e8ed;border-radius:20px;background:#fbfcfd}
+.modal:has(#load-form) .modal-head,.modal:has(#rescuer-form) .modal-head{padding:20px 24px 16px;background:#fff;border-bottom:1px solid #e8edf0}
+.modal:has(#load-form) .modal-title,.modal:has(#rescuer-form) .modal-title{font-size:18px;color:#183548}
+.modal:has(#load-form) .modal-subtitle,.modal:has(#rescuer-form) .modal-subtitle{font-size:12px;line-height:1.8;color:#687b87}
+.modal:has(#load-form) .modal-body,.modal:has(#rescuer-form) .modal-body{padding:20px 24px;background:#f8fafb}
+.modal:has(#load-form) .modal-foot,.modal:has(#rescuer-form) .modal-foot{padding:14px 24px;background:#fff}
+.modal-body #load-form .form-tab-panel>.field,.modal-body #rescuer-form .form-tab-panel>.field{padding:13px 14px;border:1px solid #e3e9ed;border-radius:14px;background:#fff;box-shadow:0 2px 7px rgba(18,43,58,.035)}
+.modal-body #load-form .form-tab-panel>.field.full,.modal-body #rescuer-form .form-tab-panel>.field.full{grid-column:1/-1}
+.modal-body #load-form .form-tab-panel>.field>label,.modal-body #rescuer-form .form-tab-panel>.field>label{font-size:12px;color:#294352}
+.modal-body #load-form .form-tab-panel>.field .hint,.modal-body #rescuer-form .form-tab-panel>.field .hint{color:#71818b;line-height:1.7}
+.modal-body #load-form .form-tab-panel>.field input,.modal-body #load-form .form-tab-panel>.field select,.modal-body #load-form .form-tab-panel>.field textarea,.modal-body #rescuer-form .form-tab-panel>.field input,.modal-body #rescuer-form .form-tab-panel>.field select,.modal-body #rescuer-form .form-tab-panel>.field textarea{min-height:44px;border-color:#d4dfe5;background:#fff}
+.modal-body #load-form .form-tab-panel>.field textarea,.modal-body #rescuer-form .form-tab-panel>.field textarea{min-height:96px}
+.modal-body #load-form .location-search-row,.modal-body #rescuer-form .location-search-row{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px;border:1px solid #e0e7eb;border-radius:13px;background:#f5f8fa}
+.modal-body #load-form .location-search-row input,.modal-body #rescuer-form .location-search-row input{min-width:0;background:#fff}
+.modal-body #load-form .location-search-row .btn,.modal-body #rescuer-form .location-search-row .btn{min-height:44px;padding-inline:18px;border:1px solid #c34e12;background:linear-gradient(135deg,#ea7928,#c85014);color:#fff;font-weight:700;box-shadow:0 5px 12px rgba(194,77,15,.18)}
+.modal-body #load-form .location-search-row .btn:hover:not(:disabled),.modal-body #rescuer-form .location-search-row .btn:hover:not(:disabled){background:linear-gradient(135deg,#d76619,#ad420c);color:#fff}
+.modal-body #load-form .location-options,.modal-body #rescuer-form .location-options{gap:8px;margin-top:12px;padding:10px;border:1px solid #e1e8ec;border-radius:13px;background:#f1f5f7}
+.modal-body #load-form .location-options::before,.modal-body #rescuer-form .location-options::before{content:'محدوده‌های پیدا شده؛ یکی را انتخاب کنید';padding:1px 3px 5px;color:#5f717c;font-size:11px;font-weight:700}
+.modal-body #load-form .location-option,.modal-body #rescuer-form .location-option{position:relative;min-height:58px;padding:11px 40px 11px 13px;border-color:#d8e2e7;background:#fff;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.modal-body #load-form .location-option::before,.modal-body #rescuer-form .location-option::before{content:'⌖';position:absolute;right:13px;top:50%;transform:translateY(-50%);display:grid;width:20px;height:20px;place-items:center;border-radius:50%;background:#fff0e5;color:#c65316;font-size:14px;font-weight:800}
+.modal-body #load-form .location-option:hover,.modal-body #rescuer-form .location-option:hover,.modal-body #load-form .location-option:focus-visible,.modal-body #rescuer-form .location-option:focus-visible{border-color:#e17732;background:#fffaf5;box-shadow:0 3px 10px rgba(192,83,23,.1);outline:none}
+.modal-body #load-form .location-option>strong,.modal-body #rescuer-form .location-option>strong{color:#1e3948;font-size:13px}
+.modal-body #load-form .location-option span,.modal-body #rescuer-form .location-option span{color:#667985;font-size:11px;line-height:1.8}
+.modal-body #load-form .location-detected,.modal-body #rescuer-form .rescuer-location-result{margin-top:10px;padding:12px 14px;border-color:#b9e2ce;background:#effaf4;color:#176242}
+.modal-body #rescuer-form .rescuer-auto-location{grid-template-columns:1fr;align-items:stretch;padding:16px;border-color:#dce5e9;border-radius:15px;background:#f4f7f8}
+.modal-body #rescuer-form .rescuer-auto-location>div:first-child{padding:0 2px 3px}
+.modal-body #rescuer-form .rescuer-auto-location>div:first-child strong{font-size:14px}
+.modal-body #rescuer-form .rescuer-auto-location>div:first-child p{font-size:12px;line-height:1.85}
+.modal-body #rescuer-form .rescuer-radius-control{background:#fff;border-color:#e0e7eb}
+.modal-body #load-form .money-panel{padding:16px;border-color:#d7e3e9;background:linear-gradient(145deg,#f2f8fb,#fff)}
+.modal-body #load-form .money-panel-title{margin-bottom:14px;color:#1c455a;font-size:14px;font-weight:800}
+.modal-body #load-form .money-grid{gap:12px}
+.modal:has(#load-form) .modal-foot .btn-primary,.modal:has(#rescuer-form) .modal-foot .btn-primary{min-height:44px;padding-inline:20px;border:1px solid #b9470e;background:linear-gradient(135deg,#ea7928,#c94f12);color:#fff;font-weight:750;box-shadow:0 7px 15px rgba(194,77,15,.2)}
+.modal:has(#load-form) .modal-foot .btn-primary:hover:not(:disabled),.modal:has(#rescuer-form) .modal-foot .btn-primary:hover:not(:disabled){background:linear-gradient(135deg,#d76619,#aa400b)}
+.modal:has(#load-form) .modal-foot .btn-outline,.modal:has(#rescuer-form) .modal-foot .btn-outline{min-height:44px;border-color:#cdd8de;background:#fff;color:#405562}
+@media(max-width:650px){.modal:has(#load-form) .modal-head,.modal:has(#rescuer-form) .modal-head{padding:16px 16px 13px}.modal:has(#load-form) .modal-body,.modal:has(#rescuer-form) .modal-body{padding:14px 14px}.modal:has(#load-form) .modal-foot,.modal:has(#rescuer-form) .modal-foot{padding:12px 14px}.modal-body #load-form .location-search-row,.modal-body #rescuer-form .location-search-row{grid-template-columns:1fr}.modal-body #load-form .location-search-row .btn,.modal-body #rescuer-form .location-search-row .btn{width:100%}.modal:has(#load-form) .modal-foot .btn,.modal:has(#rescuer-form) .modal-foot .btn{flex:1}.modal-body #load-form .form-tab-panel>.field,.modal-body #rescuer-form .form-tab-panel>.field{padding:11px}}
