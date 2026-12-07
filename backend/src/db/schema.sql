@@ -37,6 +37,30 @@ CREATE TABLE IF NOT EXISTS cities (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS iran_locations (
+  id SERIAL PRIMARY KEY,
+  province_name VARCHAR(80) NOT NULL,
+  city_name VARCHAR(100) NOT NULL,
+  area_name VARCHAR(120) NOT NULL DEFAULT '',
+  aliases TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (province_name, city_name, area_name)
+);
+CREATE INDEX IF NOT EXISTS idx_iran_locations_city ON iran_locations(city_name);
+CREATE INDEX IF NOT EXISTS idx_iran_locations_area ON iran_locations(area_name);
+
+CREATE TABLE IF NOT EXISTS partner_locations (
+ id SERIAL PRIMARY KEY,
+ kind VARCHAR(30) NOT NULL CHECK(kind IN ('PARTS_DEALER','WORKSHOP')),
+ name VARCHAR(150) NOT NULL,contact_name VARCHAR(120),phone VARCHAR(11),landline VARCHAR(11),
+ province VARCHAR(80),city VARCHAR(80) NOT NULL,district VARCHAR(100),address TEXT NOT NULL,
+ license_number VARCHAR(100),services TEXT,notes TEXT,is_active BOOLEAN NOT NULL DEFAULT TRUE,
+ search_text TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 0,
+ created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_partner_locations_kind_city ON partner_locations(kind,city,is_active);
+
 CREATE TABLE IF NOT EXISTS rescuers (
   id          SERIAL PRIMARY KEY,
   first_name  VARCHAR(80) NOT NULL,
@@ -46,10 +70,14 @@ CREATE TABLE IF NOT EXISTS rescuers (
   plate       VARCHAR(30) NOT NULL,
   zone_id     INTEGER REFERENCES zones (id) ON DELETE SET NULL,
   city_id     INTEGER REFERENCES cities (id) ON DELETE SET NULL,
+  activity_latitude DOUBLE PRECISION,
+  activity_longitude DOUBLE PRECISION,
+  activity_radius_km INTEGER NOT NULL DEFAULT 60 CHECK (activity_radius_km BETWEEN 1 AND 60),
   work_type   VARCHAR(20) NOT NULL DEFAULT 'both',
   is_active   BOOLEAN     NOT NULL DEFAULT TRUE,
   notes       TEXT,
   search_text TEXT,
+  merged_work_types TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT rescuers_work_type_check
@@ -69,6 +97,8 @@ CREATE TABLE IF NOT EXISTS loads (
   description    TEXT,
   zone_id        INTEGER REFERENCES zones (id) ON DELETE SET NULL,
   city_id        INTEGER REFERENCES cities (id) ON DELETE SET NULL,
+  origin_latitude DOUBLE PRECISION,
+  origin_longitude DOUBLE PRECISION,
   status         VARCHAR(20)  NOT NULL DEFAULT 'pending',
   cancel_reason  VARCHAR(200),
   follow_up      VARCHAR(20)  NOT NULL DEFAULT 'not_done',
@@ -119,3 +149,25 @@ CREATE INDEX IF NOT EXISTS idx_loads_paid ON loads (is_paid);
 CREATE INDEX IF NOT EXISTS idx_loads_type ON loads (load_type);
 CREATE INDEX IF NOT EXISTS idx_cities_zone ON cities (zone_id);
 CREATE INDEX IF NOT EXISTS idx_rescuers_zone ON rescuers (zone_id);
+
+CREATE TABLE IF NOT EXISTS rescuer_app_links (
+ app_user_id VARCHAR(36) PRIMARY KEY,
+ rescuer_id INTEGER NOT NULL REFERENCES rescuers(id) ON DELETE RESTRICT,
+ verification_status VARCHAR(30) NOT NULL,
+ activity_city VARCHAR(150), activity_district VARCHAR(150),
+ is_active BOOLEAN NOT NULL DEFAULT TRUE, synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS rescuer_merge_audit (
+ id SERIAL PRIMARY KEY, kept_id INTEGER NOT NULL, removed_id INTEGER NOT NULL,
+ snapshot TEXT NOT NULL, actor_id INTEGER NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_loads_customer_phone ON loads(customer_phone);
+CREATE INDEX IF NOT EXISTS idx_rescuer_app_links_rescuer ON rescuer_app_links(rescuer_id);
+CREATE TABLE IF NOT EXISTS load_sms_outbox (
+ id SERIAL PRIMARY KEY, load_id INTEGER NOT NULL REFERENCES loads(id) ON DELETE CASCADE,
+ recipient_role VARCHAR(10) NOT NULL, phone VARCHAR(11) NOT NULL, message TEXT NOT NULL,
+ status VARCHAR(16) NOT NULL DEFAULT 'PENDING', provider_id TEXT, error_code VARCHAR(40),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ UNIQUE(load_id,recipient_role,phone)
+);
+CREATE INDEX IF NOT EXISTS idx_load_sms_status ON load_sms_outbox(status,created_at);

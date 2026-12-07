@@ -1,4 +1,6 @@
 import './globals.css';
+import './crm-refinements.css';
+import 'leaflet/dist/leaflet.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import { ToastProvider } from '@/components/ToastProvider';
 

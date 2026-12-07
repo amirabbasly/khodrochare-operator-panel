@@ -26,7 +26,7 @@ test.after(async () => {
 
 const baseLoad = (overrides = {}) => ({
   vehicleName: 'پژو پارس',
-  customerPhone: '09121112233',
+  confirmExistingCustomer: true, customerPhone: '09121112233',
   carProblem: 'خاموش شدن خودرو',
   customerName: 'کریم مالی',
   rescuerId,

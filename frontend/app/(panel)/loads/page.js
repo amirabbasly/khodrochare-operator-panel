@@ -11,6 +11,7 @@ import { LOAD_TYPES, LOAD_TYPE_MAP, formatAmount } from '@/lib/money';
 import JalaliDateInput from '@/components/JalaliDateInput';
 import Link from 'next/link';
 import LoadFormModal from '@/components/LoadFormModal';
+import LoadSmsStatus,{LoadSmsBadge} from '@/components/LoadSmsStatus';
 import {
   Badge,
   Card,
@@ -56,6 +57,8 @@ export default function LoadsPage() {
   const [error, setError] = useState('');
   const [zones, setZones] = useState([]);
   const [rescuers, setRescuers] = useState([]);
+  const [smsTarget,setSmsTarget]=useState(null);
+  const smsUpdated=useCallback(item=>setData(current=>current?{...current,items:current.items.map(row=>row.id===item.id?{...row,sms:item.sms}:row)}:current),[]);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
@@ -463,6 +466,7 @@ export default function LoadsPage() {
           <Loader text="در حال دریافت بارها…" />
         ) : data?.items?.length ? (
           <>
+            {data.items.every(item=>!item.sms)&&<p className="banner warning" role="status">وضعیت پیامک از سرور دریافت نشده است. نسخه API پنل باید همراه رابط پنل به‌روزرسانی شود.</p>}
             <div className="table-wrap">
               <table className="data">
                 <thead>
@@ -472,6 +476,7 @@ export default function LoadsPage() {
                     <th>شهر / محدوده</th>
                     <th>خودرو / مشکل</th>
                     <th>امدادگر</th>
+                    <th>وضعیت ارسال پیامک</th>
                     <th>مبلغ / نوع بار</th>
                     <th>سهم خودرو چاره</th>
                     <th>وضعیت</th>
@@ -506,7 +511,13 @@ export default function LoadsPage() {
                         </td>
                         <td>
                           <span className="strong">{item.rescuerName || '—'}</span>
+                          {item.rescuerPhone ? <a className="customer-phone" href={`tel:${item.rescuerPhone}`} dir="ltr">{item.rescuerPhone}</a> : null}
                           {item.address ? <span className="sub">{item.address}</span> : null}
+                        </td>
+                        <td className="load-sms-cell">
+                          <LoadSmsBadge value={item.sms?.customer} recipient="امدادخواه" showRecipient onClick={()=>setSmsTarget(item)}/>
+                          <LoadSmsBadge value={item.sms?.driver} recipient="امدادگر" showRecipient onClick={()=>setSmsTarget(item)}/>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={()=>setSmsTarget(item)}>جزئیات پیامک</button>
                         </td>
                         <td className="money-cell">
                           <span className="strong" dir="ltr">
@@ -646,6 +657,7 @@ export default function LoadsPage() {
         )}
       </Card>
 
+      {smsTarget&&<LoadSmsStatus key={smsTarget.id} load={smsTarget} onClose={()=>setSmsTarget(null)} onUpdated={smsUpdated}/>}
       <LoadFormModal
         open={formOpen}
         initial={editing}
