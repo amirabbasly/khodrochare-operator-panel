@@ -25,6 +25,16 @@ test.after(async () => {
   await shutdown();
 });
 
+test('جست‌وجوی محدوده برای ثبت امدادگر شهر را بدون نیاز به GPS تشخیص می‌دهد', async () => {
+  const response = await request(app)
+    .get('/api/rescuers/search-location?q=میدان%20تجریش')
+    .set('Authorization', `Bearer ${operatorToken}`);
+
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  const places = Array.isArray(response.body) ? response.body : response.body.items || [];
+  assert.ok(places.some((place) => place.city === 'تهران' && (place.district === 'میدان تجریش' || place.district === 'تجریش')));
+});
+
 let phoneSequence=34450;
 const validRescuer = () => ({
   firstName: 'کامبیز',

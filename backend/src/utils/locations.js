@@ -12,7 +12,7 @@ function cleanName(value) {
 }
 
 function cleanCityName(value) {
-  return cleanName(value)?.replace(/^(استان|شهرستان|شهر)\s+/u, '') || null;
+  return cleanName(value);
 }
 
 const UNKNOWN_ZONE = 'نامشخص';
@@ -35,10 +35,21 @@ async function findOrCreateZone(db, rawName) {
 }
 
 async function findOrCreateCity(db, { name, zoneId }) {
-  const cityName = cleanCityName(name);
+  let cityName = cleanCityName(name);
   if (!cityName) return null;
 
-  const existing = await db.one('SELECT id, zone_id FROM cities WHERE name = $1', [cityName]);
+  let existing = await db.one('SELECT id, zone_id FROM cities WHERE name = $1', [cityName]);
+  // Accept administrative prefixes when they identify an existing canonical
+  // city, while preserving legitimate custom names such as "شهر جدید".
+  if (!existing) {
+    const unprefixed = cityName.replace(/^(استان|شهرستان|شهر)\s+/u, '');
+    const knownCity = unprefixed !== cityName
+      && require('../services/iranGeography').cities.some((item) => !item.area && item.city === unprefixed);
+    if (knownCity) {
+      existing = await db.one('SELECT id, zone_id FROM cities WHERE name = $1', [unprefixed]);
+      if (existing) cityName = unprefixed;
+    }
+  }
   if (existing) return { cityId: existing.id, zoneId: existing.zone_id };
 
   const resolvedZoneId = zoneId || (await findOrCreateZone(db, UNKNOWN_ZONE));

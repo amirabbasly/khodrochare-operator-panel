@@ -79,13 +79,23 @@ async function seedIranGeography(db) {
     unique.set(JSON.stringify([row.province, row.city, row.area]), row);
   }
   const rows = [...unique.values()];
-  const params = [];
-  const values = rows.map((row, index) => {
-    const base = index * 4;
-    params.push(row.province, row.city, row.area, (row.aliases || []).join('|'));
-    return `($${base + 1},$${base + 2},$${base + 3},$${base + 4})`;
-  });
-  await db.query(`INSERT INTO iran_locations (province_name, city_name, area_name, aliases) VALUES ${values.join(',')} ON CONFLICT (province_name,city_name,area_name) DO UPDATE SET aliases=EXCLUDED.aliases WHERE iran_locations.aliases IS DISTINCT FROM EXCLUDED.aliases`, params);
+  // Keep statements small and portable across PostgreSQL and pg-mem while
+  // avoiding one network round trip per catalog row during API startup.
+  for (let start = 0; start < rows.length; start += 25) {
+    const batch = rows.slice(start, start + 25);
+    const params = [];
+    const values = batch.map((row, index) => {
+      const base = index * 4;
+      params.push(row.province, row.city, row.area, (row.aliases || []).join('|'));
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4})`;
+    });
+    await db.query(
+      `INSERT INTO iran_locations (province_name, city_name, area_name, aliases)
+       VALUES ${values.join(', ')}
+       ON CONFLICT (province_name, city_name, area_name) DO NOTHING`,
+      params
+    );
+  }
 }
 
 module.exports = { cities, normalize, canonicalCity, matchCatalog, seedIranGeography };

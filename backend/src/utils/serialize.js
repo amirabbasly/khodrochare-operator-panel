@@ -44,7 +44,14 @@ const LOAD_TYPE_LABELS = {
 
 function publicRescuer(row) {
   if (!row) return null;
-  const cityDisplay = value => value ? String(value).replace(/^(استان|شهرستان|شهر)\s+/u, '').trim() : null;
+  const cityDisplay = (value) => {
+    if (!value) return null;
+    const name = String(value).trim();
+    const unprefixed = name.replace(/^(استان|شهرستان|شهر)\s+/u, '');
+    const knownCity = unprefixed !== name
+      && require('../services/iranGeography').cities.some((item) => !item.area && item.city === unprefixed);
+    return knownCity ? unprefixed : name;
+  };
   return {
     workingHours: require('../services/workingHours').decodeHours(row.working_hours),
     appUserId: row.app_user_id || null,
