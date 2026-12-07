@@ -54,6 +54,7 @@ test('ثبت بار جدید با اطلاعات معتبر', async () => {
   assert.equal(response.body.item.zoneName, 'مرکز مازندران');
   assert.ok(response.body.item.rescuerName);
   assert.equal(response.body.item.status, 'pending');
+  assert.equal(typeof response.body.item.rescuerPhone, 'string');
   assert.equal(response.body.item.loadDate, todayStr());
 });
 

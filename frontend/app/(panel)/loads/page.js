@@ -511,6 +511,7 @@ export default function LoadsPage() {
                         </td>
                         <td>
                           <span className="strong">{item.rescuerName || '—'}</span>
+                          {item.rescuerPhone ? <a className="customer-phone" href={`tel:${item.rescuerPhone}`} dir="ltr">{item.rescuerPhone}</a> : null}
                           {item.address ? <span className="sub">{item.address}</span> : null}
                         </td>
                         <td className="load-sms-cell">

@@ -2,7 +2,7 @@
 const {z}=require('zod');const {parse}=require('../utils/validation');
 const {normalizePhone}=require('./rescuerMerge');const {createAreaMatcher,normalize}=require('./coverageMatching');
 const geography=require('./iranGeography');
-const cityKey=value=>geography.canonicalCity(String(value||'').trim());
+const cityKey=value=>geography.canonicalCity(String(value||'').trim()).replace(/[آأإ]/g,'ا');
 const citySql=[['استان ',''],['شهرستان ',''],['شهر ',''],['ي','ی'],['ك','ک'],['آ','ا'],['أ','ا'],['إ','ا'],[' ',''],['‌','']].reduce((sql,[from,to])=>`REPLACE(${sql},'${from}','${to}')`,"COALESCE(CASE WHEN al.activity_city IS NULL OR al.activity_city='' THEN c.name ELSE al.activity_city END,'')");
 async function suggest(db,actor,input){
  const query=parse(z.object({cityName:z.string().trim().min(1).max(100),zoneName:z.string().trim().max(100).default(''),address:z.string().trim().max(500).default(''),q:z.string().trim().max(100).default(''),loadType:z.enum(['transport','onsite_repair','garage_dispatch']).default('transport')}),input);

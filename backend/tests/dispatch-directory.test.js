@@ -7,6 +7,7 @@ test('search filters exactly by city, accepts Persian/Arabic forms and finds ser
  const tehran=await create('تهران','شرق','جستجوتهران','09126660001');await create('شیراز','شرق','جستجوشیراز','09126660002');
  const response=await request(app).get('/api/rescuers?cityName='+encodeURIComponent('شهر تهران')+'&q='+encodeURIComponent('جستجو')+'&limit=30').set('Authorization','Bearer '+operator);assert.equal(response.status,200,JSON.stringify(response.body));assert.deepEqual(response.body.items.map(v=>v.id),[tehran.id]);
  const shiraz=await request(app).get('/api/rescuers?cityName='+encodeURIComponent('شيراز')+'&q=09126660002').set('Authorization','Bearer '+operator);assert.equal(shiraz.status,200);assert.equal(shiraz.body.items.length,1);
+ await create('آمل','مرکزی','امدادگرآمل','09129998876');const amol=await request(app).get('/api/rescuers?cityName='+encodeURIComponent('آمل')+'&limit=100').set('Authorization','Bearer '+operator);assert.equal(amol.status,200);assert.ok(amol.body.items.some(v=>v.fullName.includes('امدادگرآمل')));assert.ok(amol.body.items.every(v=>v.cityName==='آمل'));
 });
 test('CRM-only rescuer coverage suggestions use the application catalog, with city-only and nearby matching',async()=>{
  const source=require('../src/services/superAppClient'),old=source.callOperator,catalog=require('../../../khodrochare-backend/src/operator/dispatch-area-data').buildCatalog();source.callOperator=async()=>({items:[],catalog,origin:null,pagination:{totalPages:1}});

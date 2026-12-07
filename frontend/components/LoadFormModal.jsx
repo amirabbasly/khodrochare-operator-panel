@@ -49,6 +49,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
   const [locationOptions, setLocationOptions] = useState([]);
   const [locationError, setLocationError] = useState('');
   const [locationQuery, setLocationQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('main');
 
   const [duplicate,setDuplicate]=useState(false);
   const isEdit = Boolean(initial?.id);
@@ -58,6 +59,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
     setDuplicate(false);
     setFieldErrors({});
     setFormError('');
+    setActiveTab('main');
 
     if (initial) {
       setLocationQuery(initial.address || '');
@@ -106,6 +108,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
 
   const selectLocation = (place) => {
     setForm((current) => ({ ...current, cityName: place.city || '', zoneName: place.district || place.street || '', address: place.label || current.address, originLatitude: place.latitude == null ? null : Number(place.latitude), originLongitude: place.longitude == null ? null : Number(place.longitude), locationResolved: true, rescuerId: '', rescuerName: '' }));
+    setManualRescuer(false);
     setLocationQuery(place.label || '');
     setLocationOptions([]);
     setLocationError('');
@@ -153,6 +156,8 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
 
     if (Object.keys(clientErrors).length) {
       setFieldErrors(clientErrors);
+      const keys = Object.keys(clientErrors);
+      setActiveTab(keys.some(key => ['amountReceived','loadType','garageDispatched','isPaid','status','followUp','cancelReason'].includes(key)) ? 'finance' : keys.some(key => ['address','description'].includes(key)) ? 'optional' : 'main');
       setSaving(false);
       return;
     }
@@ -197,6 +202,8 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
         if (detail.field) mapped[detail.field] = detail.message;
       });
       setFieldErrors(mapped);
+      const keys = Object.keys(mapped);
+      setActiveTab(keys.some(key => ['amountReceived','loadType','garageDispatched','isPaid','status','followUp','cancelReason'].includes(key)) ? 'finance' : keys.some(key => ['address','description'].includes(key)) ? 'optional' : 'main');
       setFormError(error.message);
     } finally {
       setSaving(false);
@@ -224,7 +231,11 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
         </>
       }
     >
-      <form id="load-form" onSubmit={handleSubmit} className="form-grid">
+      <form id="load-form" onSubmit={handleSubmit}>
+        <div className="form-tabs" role="tablist" aria-label="بخش‌های ثبت بار">
+          {[['main','اطلاعات اصلی'],['finance','مالی و پیگیری'],['optional','اطلاعات اختیاری']].map(([id,label])=><button key={id} type="button" role="tab" id={`load-tab-${id}`} aria-selected={activeTab===id} aria-controls={`load-panel-${id}`} className={`form-tab ${activeTab===id?'active':''}`} onClick={()=>setActiveTab(id)}>{label}</button>)}
+        </div>
+        {activeTab==='main'&&<div role="tabpanel" id="load-panel-main" aria-labelledby="load-tab-main" className="form-grid form-tab-panel">
         <Field
           label="تاریخ بار (شمسی)"
           required
@@ -291,8 +302,6 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
           {form.locationResolved && form.originLatitude == null ? <small className="location-approximation">موقعیت از فهرست شهرها و محدوده‌ها تشخیص داده شد؛ پیشنهاد امدادگران بر اساس همین شهر و محدوده انجام می‌شود.</small> : null}
         </Field>
 
-        {form.locationResolved ? <Field label="نشانی دقیق امدادخواه" error={fieldErrors.address} className="full" hint="در صورت نیاز، پلاک و جزئیات نشانی را اینجا وارد کنید."><input type="text" placeholder="خیابان، کوچه، پلاک یا نشانهٔ نزدیک" value={form.address} onChange={(event) => update('address', event.target.value)} /></Field> : null}
-
         <Field
           label="امدادگر"
           required
@@ -307,7 +316,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
               onChange={(event) => update('rescuerName', event.target.value)}
             />
           ) : (
-            <RescuerSearch value={form.rescuerId} selectedName={form.rescuerName||initial?.rescuerName} onSelect={item=>setForm(old=>({...old,rescuerId:item?String(item.id):'',rescuerName:item?.fullName||''}))} onManual={()=>{setManualRescuer(true);update('rescuerId','');}}/>
+            <RescuerSearch cityName={form.cityName} zoneName={form.zoneName} value={form.rescuerId} selectedName={form.rescuerName||initial?.rescuerName} onSelect={item=>setForm(old=>({...old,rescuerId:item?String(item.id):'',rescuerName:item?.fullName||''}))} onManual={()=>{setManualRescuer(true);update('rescuerId','');}}/>
           )}
           {manualRescuer ? (
             <button
@@ -328,14 +337,9 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
 
 
         {form.loadType==='garage_dispatch'&&<SuggestedWorkshops form={form}/>}
-        <Field label="توضیحات / علت کنسلی" error={fieldErrors.description} className="full">
-          <textarea
-            placeholder="علت کنسلی بار یا توضیح تکمیلی درباره‌ی درخواست…"
-            value={form.description}
-            onChange={(event) => update('description', event.target.value)}
-          />
-        </Field>
+        </div>}
 
+        {activeTab==='finance'&&<div role="tabpanel" id="load-panel-finance" aria-labelledby="load-tab-finance" className="form-grid form-tab-panel">
         <div className="field full money-panel">
           <div className="money-panel-title">💰 اطلاعات مالی بار</div>
 
@@ -437,6 +441,14 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
             </datalist>
           </Field>
         ) : null}
+        </div>}
+
+        {activeTab==='optional'&&<div role="tabpanel" id="load-panel-optional" aria-labelledby="load-tab-optional" className="form-grid form-tab-panel">
+          {form.locationResolved ? <Field label="نشانی دقیق امدادخواه" error={fieldErrors.address} className="full" hint="در صورت نیاز، پلاک و جزئیات نشانی را اینجا وارد کنید."><input type="text" placeholder="خیابان، کوچه، پلاک یا نشانهٔ نزدیک" value={form.address} onChange={(event) => update('address', event.target.value)} /></Field> : <p className="form-tab-hint">پس از انتخاب محدوده، امکان وارد کردن نشانی دقیق در این تب نمایش داده می‌شود.</p>}
+          <Field label="توضیحات تکمیلی" error={fieldErrors.description} className="full">
+            <textarea placeholder="توضیحات اختیاری دربارهٔ بار…" value={form.description} onChange={(event) => update('description', event.target.value)} />
+          </Field>
+        </div>}
       </form>
     </Modal></>
   );

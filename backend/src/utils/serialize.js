@@ -114,6 +114,7 @@ function publicLoad(row) {
     customerName: row.customer_name,
     rescuerId: row.rescuer_id,
     rescuerName: row.rescuer_name,
+    rescuerPhone: row.rescuer_phone || null,
     address: row.address,
     description: row.description,
     zoneId: row.zone_id,

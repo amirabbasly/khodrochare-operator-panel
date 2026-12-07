@@ -37,6 +37,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
   const [locationOptions, setLocationOptions] = useState([]);
   const [locationError, setLocationError] = useState('');
   const [alertError, setAlertError] = useState('');
+  const [activeTab, setActiveTab] = useState('main');
 
   const isEdit = Boolean(initial?.id);
 
@@ -47,6 +48,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
     setLocationError('');
     setLocationOptions([]);
     setAlertError('');
+    setActiveTab('main');
     if (initial) {
       setForm({
         workingHours: initial.workingHours || null,
@@ -154,6 +156,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
       const errorList = Object.values(errors).join('، ');
+      setActiveTab(Object.keys(errors).some(key => ['phone','workingHours','notes'].includes(key)) ? 'optional' : 'main');
       setFormError('ثبت انجام نشد؛ موارد مشخص‌شده را کامل کنید.');
       setAlertError(errorList);
       return;
@@ -191,6 +194,7 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
         if (detail.field) mapped[detail.field] = detail.message;
       });
       setFieldErrors(mapped);
+      setActiveTab(Object.keys(mapped).some(key => ['phone','workingHours','notes'].includes(key)) ? 'optional' : 'main');
       setFormError(error.message || 'ثبت امدادگر انجام نشد. دوباره تلاش کنید.');
       setAlertError(error.message || 'ثبت امدادگر انجام نشد. دوباره تلاش کنید.');
     } finally {
@@ -215,15 +219,16 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
         </>
       )}
     >
-      <form id="rescuer-form" onSubmit={handleSubmit} className="form-grid" noValidate>
+      <form id="rescuer-form" onSubmit={handleSubmit} noValidate>
+        <div className="form-tabs" role="tablist" aria-label="بخش‌های ثبت امدادگر">
+          {[['main','اطلاعات اصلی'],['optional','اطلاعات اختیاری']].map(([id,label])=><button key={id} type="button" role="tab" id={`rescuer-tab-${id}`} aria-selected={activeTab===id} aria-controls={`rescuer-panel-${id}`} className={`form-tab ${activeTab===id?'active':''}`} onClick={()=>setActiveTab(id)}>{label}</button>)}
+        </div>
+        {activeTab==='main'&&<div role="tabpanel" id="rescuer-panel-main" aria-labelledby="rescuer-tab-main" className="form-grid form-tab-panel">
         <Field label="نام" error={fieldErrors.firstName}>
           <input type="text" value={form.firstName} onChange={(event) => update('firstName', event.target.value)} placeholder="مثلاً امیر" />
         </Field>
         <Field label="نام خانوادگی" error={fieldErrors.lastName}>
           <input type="text" value={form.lastName} onChange={(event) => update('lastName', event.target.value)} placeholder="مثلاً کریمی" />
-        </Field>
-        <Field label="شماره تماس امدادگر" error={fieldErrors.phone}>
-          <input type="tel" dir="ltr" value={form.phone} onChange={(event) => update('phone', normalizePhoneInput(event.target.value))} placeholder="09111234567" />
         </Field>
         <Field label="خودروی امدادگر" error={fieldErrors.vehicle}>
           <input type="text" value={form.vehicle} onChange={(event) => update('vehicle', event.target.value)} placeholder="مثلاً نیسان زامیاد" />
@@ -285,16 +290,22 @@ export default function RescuerFormModal({ open, onClose, onSaved, initial = nul
           <RescuerCoverageMap latitude={form.activityLatitude} longitude={form.activityLongitude} radiusKm={form.activityRadiusKm} onPick={selectMapPoint} />
         </section>
 
-        <WorkingHours value={form.workingHours} onChange={(value) => update('workingHours', value)} disabled={saving} />
-        <Field label="توضیحات" error={fieldErrors.notes} className="full">
-          <textarea value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="توضیحات اختیاری دربارهٔ امدادگر…" />
-        </Field>
         <div className="field full">
           <label className="checkbox-row">
             <input type="checkbox" checked={form.isActive} onChange={(event) => update('isActive', event.target.checked)} />
             امدادگر فعال است و می‌تواند بار بگیرد
           </label>
         </div>
+        </div>}
+        {activeTab==='optional'&&<div role="tabpanel" id="rescuer-panel-optional" aria-labelledby="rescuer-tab-optional" className="form-grid form-tab-panel">
+          <Field label="شماره تماس امدادگر" error={fieldErrors.phone} hint="برای تماس و هماهنگی؛ وارد کردن شماره اختیاری است.">
+            <input type="tel" dir="ltr" value={form.phone} onChange={(event) => update('phone', normalizePhoneInput(event.target.value))} placeholder="09111234567" />
+          </Field>
+          <WorkingHours value={form.workingHours} onChange={(value) => update('workingHours', value)} disabled={saving} />
+          <Field label="توضیحات" error={fieldErrors.notes} className="full">
+            <textarea value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="توضیحات اختیاری دربارهٔ امدادگر…" />
+          </Field>
+        </div>}
       </form>
       {alertError ? (
         <div className="rescuer-swal-backdrop" role="presentation">
