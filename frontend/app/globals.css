@@ -2464,3 +2464,32 @@ a.stat-link:focus-visible {
 .modal:has(#load-form) .modal-foot .btn-primary:hover:not(:disabled),.modal:has(#rescuer-form) .modal-foot .btn-primary:hover:not(:disabled){background:linear-gradient(135deg,#d76619,#aa400b)}
 .modal:has(#load-form) .modal-foot .btn-outline,.modal:has(#rescuer-form) .modal-foot .btn-outline{min-height:44px;border-color:#cdd8de;background:#fff;color:#405562}
 @media(max-width:650px){.modal:has(#load-form) .modal-head,.modal:has(#rescuer-form) .modal-head{padding:16px 16px 13px}.modal:has(#load-form) .modal-body,.modal:has(#rescuer-form) .modal-body{padding:14px 14px}.modal:has(#load-form) .modal-foot,.modal:has(#rescuer-form) .modal-foot{padding:12px 14px}.modal-body #load-form .location-search-row,.modal-body #rescuer-form .location-search-row{grid-template-columns:1fr}.modal-body #load-form .location-search-row .btn,.modal-body #rescuer-form .location-search-row .btn{width:100%}.modal:has(#load-form) .modal-foot .btn,.modal:has(#rescuer-form) .modal-foot .btn{flex:1}.modal-body #load-form .form-tab-panel>.field,.modal-body #rescuer-form .form-tab-panel>.field{padding:11px}}
+.modal-body #load-form .load-date-field{max-width:none}
+.modal-body #load-form .load-customer-box,.modal-body #load-form .load-rescuer-box{display:grid;gap:14px;min-width:0;padding:16px;border:1px solid #dce5e9;border-radius:16px;background:#f2f6f8;box-shadow:0 3px 10px rgba(19,48,64,.045)}
+.modal-body #load-form .load-customer-box{border-top:3px solid #e8792b}
+.modal-body #load-form .load-rescuer-box{border-top:3px solid #2d718c;background:#f1f7f9}
+.load-section-heading{display:flex;align-items:center;gap:11px;padding:0 2px 12px;border-bottom:1px solid #dce5e9}
+.load-section-heading h3{margin:0;color:#1d3a4b;font-size:14px;font-weight:800}
+.load-section-heading p{margin:3px 0 0;color:#657986;font-size:11px;line-height:1.8}
+.load-section-icon{display:grid;flex:0 0 34px;width:34px;height:34px;place-items:center;border-radius:11px;background:#fff0e5;color:#c35318;font-size:14px;font-weight:800}
+.load-rescuer-box .load-section-icon{background:#e2f1f5;color:#28657e}
+.modal-body #load-form .load-customer-grid{gap:11px}
+.modal-body #load-form .load-customer-grid>.field{background:#fff}
+.modal-body #load-form .load-rescuer-box>.field{margin:0;background:#fff}
+.modal-body #load-form .load-rescuer-box>.field>button.btn-outline{min-height:44px;border-color:#d16a2b;background:#fff5ec;color:#a7460d;font-weight:750}
+.modal-body #load-form .load-rescuer-box>.field>button.btn-outline:hover:not(:disabled){background:#ed782d;color:#fff}
+.modal-body #load-form .load-rescuer-box>.field>button.btn-ghost{color:#a7460d}
+.rescuer-search{padding:14px;border:1px solid #dce6eb;border-radius:13px;background:#f8fafb}
+.rescuer-search-heading{display:grid;gap:3px;padding-bottom:9px;border-bottom:1px solid #e3e9ed}
+.rescuer-search-heading strong{color:#244556;font-size:13px}
+.rescuer-search-heading span,.rescuer-search>small{color:#6b7d87;font-size:11px;line-height:1.8}
+.rescuer-search>label{display:grid;gap:6px;color:#344e5d;font-size:11px;font-weight:700}
+.rescuer-search>label input{min-height:43px!important;border-color:#d2dfe5!important;background:#fff!important}
+.rescuer-search>.rescuer-select-label{margin-top:2px;color:#344e5d}
+.rescuer-search>select{min-height:45px;padding:9px 11px;border:1px solid #cddbe2;border-radius:10px;background:#fff;color:#203b4b;font:inherit;font-size:12px;font-weight:600}
+.rescuer-search>select:focus-visible{outline:2px solid #2d718c;outline-offset:2px}
+.rescuer-search>select:disabled{background:#edf1f3;color:#83919a}
+.rescuer-search [role=status]{color:#28657e;font-size:11px}
+.rescuer-search [role=alert]{margin:0;padding:9px 11px;border:1px solid #f0c7c2;border-radius:9px;background:#fff5f3;font-size:11px}
+.modal-body #load-form .load-rescuer-box>.field.full{grid-column:1/-1}
+@media(max-width:650px){.modal-body #load-form .load-customer-box,.modal-body #load-form .load-rescuer-box{padding:12px;gap:11px}.load-section-heading h3{font-size:13px}.rescuer-search{padding:11px}}

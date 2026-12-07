@@ -239,6 +239,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
         <Field
           label="تاریخ بار (شمسی)"
           required
+          className="full load-date-field"
           error={fieldErrors.loadDate}
           hint="به صورت ۱۴۰۴/۰۸/۱۳ تایپ کنید"
         >
@@ -250,6 +251,12 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
           />
         </Field>
 
+        <section className="load-customer-box full" aria-labelledby="load-customer-heading">
+          <header className="load-section-heading">
+            <span className="load-section-icon" aria-hidden="true">۱</span>
+            <div><h3 id="load-customer-heading">اطلاعات امدادخواه و خودرو</h3><p>مشخصات تماس و وضعیت خودروی امدادخواه را وارد کنید.</p></div>
+          </header>
+          <div className="form-grid load-customer-grid">
         <Field label="شماره تماس امدادخواه" required error={fieldErrors.customerPhone}>
           <input
             type="tel"
@@ -301,7 +308,14 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
           {form.locationResolved && form.cityName ? <div className="location-detected"><strong>شهر: {form.cityName}</strong>{form.zoneName ? <span>محدوده: {form.zoneName}</span> : null}<span>{form.address}</span></div> : null}
           {form.locationResolved && form.originLatitude == null ? <small className="location-approximation">موقعیت از فهرست شهرها و محدوده‌ها تشخیص داده شد؛ پیشنهاد امدادگران بر اساس همین شهر و محدوده انجام می‌شود.</small> : null}
         </Field>
+          </div>
+        </section>
 
+        <section className="load-rescuer-box full" aria-labelledby="load-rescuer-heading">
+          <header className="load-section-heading">
+            <span className="load-section-icon" aria-hidden="true">۲</span>
+            <div><h3 id="load-rescuer-heading">انتخاب امدادگر</h3><p>ابتدا محدودهٔ بار را تعیین کنید؛ سپس امدادگر همان شهر را جست‌وجو و انتخاب کنید.</p></div>
+          </header>
         <Field
           label="امدادگر"
           required
@@ -337,6 +351,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], init
 
 
         {form.loadType==='garage_dispatch'&&<SuggestedWorkshops form={form}/>}
+        </section>
         </div>}
 
         {activeTab==='finance'&&<div role="tabpanel" id="load-panel-finance" aria-labelledby="load-tab-finance" className="form-grid form-tab-panel">
