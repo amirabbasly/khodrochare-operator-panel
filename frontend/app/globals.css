@@ -2473,7 +2473,7 @@ a.stat-link:focus-visible {
 .load-section-heading p{margin:3px 0 0;color:#657986;font-size:11px;line-height:1.8}
 .load-section-icon{display:grid;flex:0 0 34px;width:34px;height:34px;place-items:center;border-radius:11px;background:#fff0e5;color:#c35318;font-size:14px;font-weight:800}
 .load-rescuer-box .load-section-icon{background:#e2f1f5;color:#28657e}
-.modal-body #load-form .load-customer-grid{gap:11px}
+.modal-body #load-form .load-customer-grid{grid-template-columns:minmax(0,1fr);gap:11px}
 .modal-body #load-form .load-customer-grid>.field{background:#fff}
 .modal-body #load-form .load-rescuer-box>.field{margin:0;background:#fff}
 .modal-body #load-form .load-rescuer-box>.field>button.btn-outline{min-height:44px;border-color:#d16a2b;background:#fff5ec;color:#a7460d;font-weight:750}
