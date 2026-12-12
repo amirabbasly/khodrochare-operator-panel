@@ -55,10 +55,14 @@ const config = {
   },
 
   cors: {
-    origins: (process.env.CORS_ORIGINS || '')
-      .split(',')
-      .map((o) => o.trim())
-      .filter(Boolean),
+    origins: [...new Set([
+      ...(process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean),
+      'https://khodrochare.ir',
+      'https://crm.khodrochare.ir',
+      'https://app.khodrochare.ir',
+      'https://safir.khodrochare.ir',
+      'https://panel.khodrochare.ir',
+    ])],
   },
 
   // بذر داده‌ی نمایشی هنگام بالا آمدن سرویس (فقط برای دمو / محیط توسعه)

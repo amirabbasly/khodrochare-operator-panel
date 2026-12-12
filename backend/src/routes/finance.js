@@ -7,6 +7,14 @@ const { ApiError, asyncHandler } = require('../utils/http');
 const { callOperator } = require('../services/superAppClient');
 const config = require('../config');
 const router = express.Router();
+const PAYMENT_LINK_SMS_TEMPLATE = [
+  '{customer_name} عزیز، از همکاری شما با خودرو چاره سپاسگزاریم.',
+  'مبلغ {amount} تومان بابت {note} ثبت شده است.',
+  'مهلت پرداخت: {expires_at}',
+  'لینک پرداخت:',
+  '{payment_link}',
+  'سوپراپلیکیشن خودرو چاره: https://khodrochare.ir/app',
+].join('\n');
 router.use(authRequired);
 
 router.get('/drivers', asyncHandler(async(req,res)=>{
@@ -45,7 +53,8 @@ router.post('/payment-links', asyncHandler(async (req, res) => {
   if (!phone) errorCode='INVALID_PHONE';
   else if (!diagnosis.ready) errorCode=diagnosis.errorCode;
   else {
-    const message=`${item.driverName} عزیز، از همکاری شما با خودرو چاره سپاسگزاریم. مبلغ ${Number(item.amountToman).toLocaleString('fa-IR')} تومان بابت ${item.note} ثبت شده است. مهلت پرداخت تا ${new Date(item.expiresAt).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})}: ${item.paymentUrl} سوپراپلیکیشن خودرو چاره: https://khodrochare.ir/app`;
+    const values={customer_name:item.driverName,amount:Number(item.amountToman).toLocaleString('fa-IR'),note:item.note,expires_at:new Date(item.expiresAt).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'}),payment_link:item.paymentUrl};
+    const message=PAYMENT_LINK_SMS_TEMPLATE.replace(/\{([a-z_]+)\}/g,(_match,key)=>values[key]||'');
     try {
       const result=await require('../services/smsHttps').createHttpsSmsClient(config.loadSms.key,{baseUrl:config.loadSms.baseUrl,timeout:10000}).send(config.loadSms.sender,phone,message);
       if(result?.resultCode!==0||!(Number(result.batchSmsId)>0)) throw new Error('PROVIDER_REJECTED');
@@ -56,3 +65,4 @@ router.post('/payment-links', asyncHandler(async (req, res) => {
   res.status(201).json({ item:{...item,sms:{status:smsStatus,providerId,errorCode}}, notice:smsStatus==='SENT'?null:'لینک پرداخت ساخته شد اما ارسال پیامک تأیید نشد؛ وضعیت پیامک را بررسی و لینک را دستی ارسال کنید.' });
 }));
 module.exports=router;
+module.exports.PAYMENT_LINK_SMS_TEMPLATE=PAYMENT_LINK_SMS_TEMPLATE;
