@@ -345,6 +345,11 @@ textarea {
   gap: 10px;
 }
 
+.topbar-finance-link{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid var(--brand);border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+.topbar-finance-link:hover,.topbar-finance-link.active{background:var(--brand);color:#fff}
+.topbar-store-link{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+.topbar-store-link:hover,.topbar-store-link.active{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-ink)}
+
 .topbar-date {
   font-size: 12px;
   color: var(--muted);
@@ -2066,6 +2071,7 @@ table.data .sub {
   .topbar-date {
     display: none;
   }
+  .topbar-finance-link,.topbar-store-link{min-height:34px;padding:6px 9px;font-size:11px}
 }
 
 @media (max-width: 720px) {

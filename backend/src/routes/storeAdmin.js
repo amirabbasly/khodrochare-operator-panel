@@ -1,0 +1,14 @@
+'use strict';
+const express=require('express');
+const {authRequired}=require('../middleware/auth');
+const {asyncHandler,ApiError}=require('../utils/http');
+const {callOperator}=require('../services/superAppClient');
+const router=express.Router();
+router.use(authRequired);
+router.use((req,_res,next)=>['admin','operator'].includes(req.user.role)?next():next(ApiError.forbidden()));
+router.get('/products',asyncHandler(async(req,res)=>res.json(await callOperator(req.user,'/store/products?'+new URLSearchParams(req.query)))));
+router.post('/products',asyncHandler(async(req,res)=>res.status(201).json(await callOperator(req.user,'/store/products',{method:'POST',body:req.body}))));
+router.patch('/products/:id',asyncHandler(async(req,res)=>res.json(await callOperator(req.user,`/store/products/${encodeURIComponent(req.params.id)}`,{method:'PATCH',body:req.body}))));
+router.get('/orders',asyncHandler(async(req,res)=>res.json(await callOperator(req.user,'/store/orders?'+new URLSearchParams(req.query)))));
+router.patch('/orders/:id',asyncHandler(async(req,res)=>res.json(await callOperator(req.user,`/store/orders/${encodeURIComponent(req.params.id)}`,{method:'PATCH',body:req.body}))));
+module.exports=router;

@@ -67,6 +67,7 @@ function createApp() {
   app.use('/api/days', require('./routes/days'));
   app.use('/api/stats', require('./routes/stats'));
   app.use('/api/finance', require('./routes/finance'));
+  app.use('/api/store-admin', require('./routes/storeAdmin'));
   app.use('/api/meta', require('./routes/meta'));
   app.use('/api/security', require('./routes/security'));
   app.use('/api/super-app', require('./routes/superApp'));

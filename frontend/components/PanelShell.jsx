@@ -133,6 +133,12 @@ export default function PanelShell({ children }) {
           </div>
 
           <div className="topbar-actions">
+            <Link href="/store" className={`topbar-store-link${pathname.startsWith('/store') ? ' active' : ''}`} aria-current={pathname.startsWith('/store') ? 'page' : undefined}>
+              <span aria-hidden="true">▣</span><span>فروشگاه</span>
+            </Link>
+            <Link href="/finance" className={`topbar-finance-link${pathname.startsWith('/finance') ? ' active' : ''}`} aria-current={pathname.startsWith('/finance') ? 'page' : undefined}>
+              <span aria-hidden="true">﷼</span><span>مالی / لینک پرداخت</span>
+            </Link>
             <span className="topbar-date">{faDateWithWeekday(todayISO())}</span>
             <span className="badge badge-brand">
               {user.role === 'admin' ? '👤 مدیر' : '🎧 اپراتور'}
