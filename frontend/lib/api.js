@@ -54,7 +54,8 @@ function buildQuery(params = {}) {
 async function request(path, { method = 'GET', body, params, signal } = {}) {
   const token = getToken();
   const headers = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let response;
@@ -62,7 +63,7 @@ async function request(path, { method = 'GET', body, params, signal } = {}) {
     response = await fetch(`/api${path}${buildQuery(params)}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
       signal,
       cache: 'no-store',
     });

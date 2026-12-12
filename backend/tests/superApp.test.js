@@ -11,11 +11,13 @@ test.before(async()=>{
  server=createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;
   const h=req.headers,actor=JSON.parse(Buffer.from(h['x-operator-actor'],'base64url').toString());
-  const digest=createHash('sha256').update(JSON.stringify(raw?JSON.parse(raw):null)).digest('hex');
+  const multipart=(req.headers['content-type']||'').startsWith('multipart/form-data;');
+  const digest=createHash('sha256').update(JSON.stringify(multipart?null:raw?JSON.parse(raw):null)).digest('hex');
   const signature=createHmac('sha256',config.superApp.secret).update([req.method,req.url,h['x-operator-time'],h['x-operator-nonce'],h['x-operator-actor'],digest].join('\n')).digest('hex');
   assert.equal(h['x-operator-signature'],signature);
-  received.push({actor,url:req.url,method:req.method});res.writeHead(upstreamStatus,{'Content-Type':'application/json'});
-  res.end(JSON.stringify(upstreamStatus===200?{items:[],pagination:{page:1,total:0,totalPages:1}}:{error:'Upstream denied'}));
+  received.push({actor,url:req.url,method:req.method,multipart,rawLength:Buffer.byteLength(raw)});res.writeHead(upstreamStatus,{'Content-Type':'application/json'});
+  const financeCreate=req.method==='POST'&&req.url==='/api/v1/operator/finance/payment-links';
+  res.end(JSON.stringify(upstreamStatus===200?(req.url==='/api/v1/operator/store/images'?{imageKey:'00000000-0000-4000-8000-000000000001.webp',imageUrl:'/api/v1/store/images/00000000-0000-4000-8000-000000000001.webp'}:financeCreate?{item:{id:'00000000-0000-4000-8000-000000000002',driverId:'00000000-0000-4000-8000-000000000003',driverName:'امدادگر تست',phone:'09120000000',amountToman:25000,note:'تسویه تستی',expiresAt:new Date(Date.now()+1800000).toISOString(),paymentUrl:'https://payment.example/test'}}:{items:[],pagination:{page:1,total:0,totalPages:1}}):{error:'Upstream denied'}));
  });await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));config.superApp.url=`http://127.0.0.1:${server.address().port}`;
  await bootstrap();
 });
@@ -26,6 +28,12 @@ test('panel bridge authenticates both roles, signs fresh server actor and forbid
   const token=await tokenFor(app,username,password,role);
   const response=await request(app).get('/api/super-app/requests?q=car&page=1').set('Authorization',`Bearer ${token}`).set('X-Operator-Actor','forged-browser-actor');
   assert.equal(response.status,200);assert.equal(received.at(-1).actor.role,role);assert.equal(received.at(-1).url,'/api/v1/operator/requests?q=car&page=1');assert.ok(received.at(-1).actor.id);assert.ok(!JSON.stringify(response.body).includes(config.superApp.secret));
+  if(role==='admin'){
+   const image=await request(app).post('/api/store-admin/images').set('Authorization',`Bearer ${token}`).attach('file',Buffer.from('image-fixture'),'product.webp');
+   assert.equal(image.status,201);assert.equal(image.body.imageKey,'00000000-0000-4000-8000-000000000001.webp');assert.equal(received.at(-1).url,'/api/v1/operator/store/images');assert.equal(received.at(-1).multipart,true);assert.ok(received.at(-1).rawLength>0);
+   const payment=await request(app).post('/api/finance/payment-links').set('Authorization',`Bearer ${token}`).send({driverId:'00000000-0000-4000-8000-000000000003',amountToman:25000,note:'تسویه تستی',durationMinutes:30});
+   assert.equal(payment.status,201);assert.equal(payment.body.item.paymentUrl,'https://payment.example/test');assert.equal(received.at(-1).url,'/api/v1/operator/finance/payment-links');
+  }
   const id='00000000-0000-4000-8000-000000000001';
   const beforeDelete=received.length;
   const deletion=await request(app).post(`/api/super-app/users/${id}/delete`).set('Authorization',`Bearer ${token}`).set('X-Operator-Actor','forged-admin').send({confirmation:'DELETE',phone:'09120000001',reason:'Requested deletion'});
