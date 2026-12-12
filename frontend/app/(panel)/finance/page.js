@@ -9,6 +9,7 @@ import './finance.css';
 
 const statusLabel={PENDING:'در انتظار پرداخت',PAID:'پرداخت‌شده',EXPIRED:'منقضی‌شده',FAILED:'خطا در ایجاد درگاه'};
 const tone={PENDING:'warning',PAID:'success',EXPIRED:'neutral',FAILED:'danger'};
+const driverStatus={PENDING:'در انتظار تأیید',APPROVED:'تأییدشده',NEEDS_CORRECTION:'نیازمند اصلاح'};
 const inputStyle={width:'100%',minHeight:44,padding:'10px 12px',border:'1px solid var(--line-strong)',borderRadius:12,background:'var(--surface)',color:'var(--ink)',font:'inherit'};
 export default function FinancePage(){
  const [items,setItems]=useState([]),[drivers,setDrivers]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[statusFilter,setStatusFilter]=useState('ALL');
@@ -23,7 +24,7 @@ export default function FinancePage(){
  {error&&<p className="banner danger" role="alert">{error}</p>}{notice&&<p className="banner info" role="status">{notice}</p>}
  <div className="finance-stats"><Card title="همه لینک‌ها"><strong>{items.length.toLocaleString('fa-IR')}</strong></Card><Card title="در انتظار پرداخت"><strong>{count('PENDING').toLocaleString('fa-IR')}</strong></Card><Card title="پرداخت‌شده"><strong>{count('PAID').toLocaleString('fa-IR')}</strong></Card><Card title="منقضی یا ناموفق"><strong>{(count('EXPIRED')+count('FAILED')).toLocaleString('fa-IR')}</strong></Card></div>
  <Card title="ساخت لینک پرداخت" hint="مبلغ به تومان است. لینک درگاه واقعی زرین‌پال ساخته و همراه پیام تشکر برای امدادگر پیامک می‌شود."><form className="finance-form" onSubmit={create}>
- <label>امدادگر<select style={inputStyle} required value={form.driverId} onChange={e=>setForm({...form,driverId:e.target.value})}><option value="">انتخاب امدادگر…</option>{drivers.map(row=><option key={row.id} value={row.id}>{row.fullName} · {row.phone}</option>)}</select></label>
+ <label>امدادگر<select style={inputStyle} required value={form.driverId} onChange={e=>setForm({...form,driverId:e.target.value})}><option value="">انتخاب امدادگر…</option>{drivers.map(row=><option key={row.id} value={row.id}>{row.fullName} · {row.phone||'بدون شماره'} · {row.isActive?'فعال':'غیرفعال'} · {driverStatus[row.verificationStatus]||row.verificationStatus||'وضعیت نامشخص'}</option>)}</select></label>
  <label>مبلغ (تومان)<input style={inputStyle} inputMode="numeric" required min="10000" max="100000000" type="number" value={form.amountToman} onChange={e=>setForm({...form,amountToman:e.target.value})} placeholder="مثلاً ۵۰۰۰۰۰"/></label>
  <label>شرح پرداخت<input style={inputStyle} required maxLength={160} value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="مثلاً تسویه هزینه قطعه"/></label>
  <label>اعتبار لینک<select style={inputStyle} value={form.durationMinutes} onChange={e=>setForm({...form,durationMinutes:e.target.value})}>{[30,60,180,360,720,1440].map(n=><option key={n} value={n}>{n<60?`${n} دقیقه`:n%60?`${Math.floor(n/60)} ساعت`:n===1440?'۱ روز':`${n/60} ساعت`}</option>)}</select><small>کمترین زمان مجاز درگاه: ۳۰ دقیقه</small></label>

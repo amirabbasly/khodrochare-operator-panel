@@ -29,6 +29,8 @@ test('panel bridge authenticates both roles, signs fresh server actor and forbid
   const response=await request(app).get('/api/super-app/requests?q=car&page=1').set('Authorization',`Bearer ${token}`).set('X-Operator-Actor','forged-browser-actor');
   assert.equal(response.status,200);assert.equal(received.at(-1).actor.role,role);assert.equal(received.at(-1).url,'/api/v1/operator/requests?q=car&page=1');assert.ok(received.at(-1).actor.id);assert.ok(!JSON.stringify(response.body).includes(config.superApp.secret));
   if(role==='admin'){
+   const drivers=await request(app).get('/api/finance/drivers').set('Authorization',`Bearer ${token}`);
+   assert.equal(drivers.status,200);assert.deepEqual(drivers.body.items,[]);assert.equal(received.at(-1).url,'/api/v1/operator/driver-verifications?status=ALL&limit=50&page=1');
    const image=await request(app).post('/api/store-admin/images').set('Authorization',`Bearer ${token}`).attach('file',Buffer.from('image-fixture'),'product.webp');
    assert.equal(image.status,201);assert.equal(image.body.imageKey,'00000000-0000-4000-8000-000000000001.webp');assert.equal(received.at(-1).url,'/api/v1/operator/store/images');assert.equal(received.at(-1).multipart,true);assert.ok(received.at(-1).rawLength>0);
    const payment=await request(app).post('/api/finance/payment-links').set('Authorization',`Bearer ${token}`).send({driverId:'00000000-0000-4000-8000-000000000003',amountToman:25000,note:'تسویه تستی',durationMinutes:30});

@@ -20,10 +20,10 @@ router.use(authRequired);
 router.get('/drivers', asyncHandler(async(req,res)=>{
   const items=[];let page=1,totalPages=1;
   do{
-    const result=await callOperator(req.user,`/driver-verifications?status=APPROVED&limit=50&page=${page}`);
-    items.push(...(result.items||[]).filter(driver=>driver.isActive&&/^09\d{9}$/.test(String(driver.phone||''))).map(driver=>({id:driver.id,fullName:driver.fullName,phone:driver.phone})));
+    const result=await callOperator(req.user,`/driver-verifications?status=ALL&limit=50&page=${page}`);
+    items.push(...(result.items||[]).map(driver=>({id:driver.id,fullName:driver.fullName,phone:driver.phone||'',isActive:driver.isActive,verificationStatus:driver.verificationStatus})));
     totalPages=result.pagination?.totalPages||1;page+=1;
-  }while(page<=totalPages&&page<=201);
+  }while(page<=totalPages&&page<=10000);
   res.set('Cache-Control','no-store').json({items,total:items.length});
 }));
 
