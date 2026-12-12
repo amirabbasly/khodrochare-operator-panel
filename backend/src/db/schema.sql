@@ -171,3 +171,10 @@ CREATE TABLE IF NOT EXISTS load_sms_outbox (
  UNIQUE(load_id,recipient_role,phone)
 );
 CREATE INDEX IF NOT EXISTS idx_load_sms_status ON load_sms_outbox(status,created_at);
+
+CREATE TABLE IF NOT EXISTS operator_payment_sms (
+ id SERIAL PRIMARY KEY, link_id VARCHAR(36) NOT NULL, phone VARCHAR(11) NOT NULL,
+ status VARCHAR(16) NOT NULL, provider_id TEXT, error_code VARCHAR(40),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_operator_payment_sms_link ON operator_payment_sms(link_id,created_at DESC);

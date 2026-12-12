@@ -1,0 +1,35 @@
+'use client';
+import {useCallback,useEffect,useMemo,useState} from 'react';
+import Link from 'next/link';
+import {api} from '@/lib/api';
+import {Card,Loader,Badge,EmptyState} from '@/components/ui';
+import {formatAmount} from '@/lib/money';
+import {faDate} from '@/lib/format';
+import './finance.css';
+
+const statusLabel={PENDING:'در انتظار پرداخت',PAID:'پرداخت‌شده',EXPIRED:'منقضی‌شده',FAILED:'خطا در ایجاد درگاه'};
+const tone={PENDING:'warning',PAID:'success',EXPIRED:'neutral',FAILED:'danger'};
+const inputStyle={width:'100%',minHeight:44,padding:'10px 12px',border:'1px solid var(--line-strong)',borderRadius:12,background:'var(--surface)',color:'var(--ink)',font:'inherit'};
+export default function FinancePage(){
+ const [items,setItems]=useState([]),[drivers,setDrivers]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[statusFilter,setStatusFilter]=useState('ALL');
+ const [form,setForm]=useState({driverId:'',amountToman:'',note:'',durationHours:'24'});
+ const load=useCallback(async()=>{setLoading(true);try{const [links,people]=await Promise.all([api.get('/finance/payment-links'),api.get('/rescuers',{limit:200,isActive:'true'})]);setItems(links.items||[]);setDrivers((people.items||[]).filter(row=>row.app_user_id&&row.phone));setError('');}catch(e){setError(e.message);}finally{setLoading(false);}},[]);
+ useEffect(()=>{load();},[load]);
+ useEffect(()=>{const timer=setInterval(async()=>{try{const latest=await api.get('/finance/payment-links');setItems(latest.items||[]);}catch{}},20000);return()=>clearInterval(timer);},[]);
+ const filtered=useMemo(()=>items.filter(item=>statusFilter==='ALL'||item.status===statusFilter),[items,statusFilter]);
+ async function create(e){e.preventDefault();setBusy(true);setError('');setNotice('');try{const result=await api.post('/finance/payment-links',{...form,amountToman:Number(form.amountToman),durationHours:Number(form.durationHours)});setNotice(result.notice||'لینک درگاه ساخته و پیامک ارسال شد.');setForm({driverId:'',amountToman:'',note:'',durationHours:'24'});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ const count=state=>items.filter(item=>item.status===state).length;
+ return <div className="finance-page" dir="rtl"><div className="page-heading"><div><h1>مالی</h1><p>ساخت لینک دریافت وجه برای امدادگر و پیگیری وضعیت پرداخت و پیامک</p></div><button className="btn btn-outline" onClick={load} disabled={loading}>به‌روزرسانی</button></div>
+ {error&&<p className="banner danger" role="alert">{error}</p>}{notice&&<p className="banner info" role="status">{notice}</p>}
+ <div className="finance-stats"><Card title="همه لینک‌ها"><strong>{items.length.toLocaleString('fa-IR')}</strong></Card><Card title="در انتظار پرداخت"><strong>{count('PENDING').toLocaleString('fa-IR')}</strong></Card><Card title="پرداخت‌شده"><strong>{count('PAID').toLocaleString('fa-IR')}</strong></Card><Card title="منقضی یا ناموفق"><strong>{(count('EXPIRED')+count('FAILED')).toLocaleString('fa-IR')}</strong></Card></div>
+ <Card title="ساخت لینک پرداخت" hint="مبلغ به تومان است. لینک درگاه واقعی زرین‌پال ساخته و همراه پیام تشکر برای امدادگر پیامک می‌شود."><form className="finance-form" onSubmit={create}>
+ <label>امدادگر<select style={inputStyle} required value={form.driverId} onChange={e=>setForm({...form,driverId:e.target.value})}><option value="">انتخاب امدادگر…</option>{drivers.map(row=><option key={row.app_user_id} value={row.app_user_id}>{row.first_name} {row.last_name} · {row.phone}</option>)}</select></label>
+ <label>مبلغ (تومان)<input style={inputStyle} inputMode="numeric" required min="10000" max="100000000" type="number" value={form.amountToman} onChange={e=>setForm({...form,amountToman:e.target.value})} placeholder="مثلاً ۵۰۰۰۰۰"/></label>
+ <label>شرح پرداخت<input style={inputStyle} required maxLength={160} value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="مثلاً تسویه هزینه قطعه"/></label>
+ <label>اعتبار لینک<select style={inputStyle} value={form.durationHours} onChange={e=>setForm({...form,durationHours:e.target.value})}>{[1,3,6,12,24,48,72,168,720].map(n=><option key={n} value={n}>{n<24?`${n} ساعت`:n===24?'۱ روز':`${n/24} روز`}</option>)}</select></label>
+ <button className="btn btn-primary" disabled={busy||!drivers.length}>{busy?'در حال ساخت و ارسال…':'ساخت لینک و ارسال پیامک'}</button>{!drivers.length&&<small>امدادگر متصل به حساب اپلیکیشن یافت نشد.</small>}
+ </form></Card>
+ <Card title="لینک‌های پرداخت" hint="برای مشاهده جزئیات کامل هر لینک، کارت آن را باز کنید." action={<div className="finance-filters">{[['ALL','همه'],['PENDING','در انتظار'],['PAID','پرداخت‌شده'],['EXPIRED','منقضی'],['FAILED','ناموفق']].map(([value,label])=><button key={value} className={statusFilter===value?'active':''} onClick={()=>setStatusFilter(value)}>{label}</button>)}</div>}>
+ {loading?<Loader/>:!filtered.length?<EmptyState title="لینکی در این وضعیت وجود ندارد"/>:<div className="finance-cards">{filtered.map(item=><Link href={`/finance/${item.id}`} key={item.id} className="finance-card"><div className="finance-card-top"><strong>{item.driverName}</strong><Badge tone={tone[item.status]||'neutral'}>{statusLabel[item.status]||item.status}</Badge></div><div className="finance-amount">{formatAmount(item.amountToman)} <small>تومان</small></div><p>{item.note}</p><div className="finance-meta"><span>اعتبار تا {faDate(item.expiresAt)}</span><span>پیامک: {item.sms?.status==='SENT'?'ارسال شد':item.sms?'ناموفق':'نامشخص'}</span></div><span className="finance-open">نمایش جزئیات ←</span></Link>)}</div>}
+ </Card></div>;
+}
