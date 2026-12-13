@@ -39,6 +39,9 @@ export const CANCEL_REASON_SUGGESTIONS = [
 ];
 
 export const NAV_ITEMS = [
+  { href: '/store', label: 'فروشگاه لوازم یدکی', icon: '▣', description: 'مدیریت کالاها، موجودی و سفارش‌های فروشگاه', roles: ['admin','operator'] },
+  { href: '/finance', label: 'مالی', icon: '﷼', description: 'لینک‌های پرداخت امدادگران و وضعیت تسویه', roles: ['admin','operator'] },
+  { href: '/super-app', label: 'سوپر اپلیکیشن خودرو چاره', icon: '◈', description: 'بارها، حساب‌ها و بررسی آگهی‌های اپلیکیشن', roles: ['admin','operator'] },
   {
     href: '/dashboard',
     label: 'داشبورد',
@@ -60,6 +63,7 @@ export const NAV_ITEMS = [
     description: 'اطلاعات امدادگران',
     roles: ['admin', 'operator'],
   },
+  { href:'/partners',label:'نمایندگی‌ها و تعمیرگاه‌ها',icon:'▦',description:'نمایندگی‌های مجاز قطعات و تعمیرگاه‌های خودروچاره',roles:['admin','operator'] },
   {
     href: '/operators',
     label: 'اپراتورها',

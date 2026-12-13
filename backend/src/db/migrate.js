@@ -23,8 +23,33 @@ async function ensureColumn(db, table, column, definition) {
 async function migrate({ quiet = false } = {}) {
   const db = await getDb();
   await runSchema(db);
+  await require('../services/iranGeography').seedIranGeography(db);
 
+  await ensureColumn(db, 'rescuers', 'merged_work_types', 'TEXT');
+  await ensureColumn(db, 'rescuers', 'working_hours', 'TEXT');
+  await ensureColumn(db, 'rescuers', 'activity_latitude', 'DOUBLE PRECISION');
+  await ensureColumn(db, 'rescuers', 'activity_longitude', 'DOUBLE PRECISION');
+  await ensureColumn(db, 'rescuers', 'activity_radius_km', 'INTEGER NOT NULL DEFAULT 60');
+  // Keep legacy province-prefixed city values, but normalize them to the actual city name.
+  const legacyCities = (await db.many('SELECT id,name FROM cities ORDER BY id')).filter(row => /^(استان|شهرستان|شهر)\s+/u.test(row.name));
+  for (const legacy of legacyCities) {
+    const cityName = legacy.name.replace(/^(استان|شهرستان|شهر)\s+/u, '').trim();
+    if (!cityName || cityName === legacy.name) continue;
+    await db.transaction(async tx => {
+      const current = await tx.one('SELECT id FROM cities WHERE id=$1 FOR UPDATE', [legacy.id]);
+      if (!current) return;
+      const existing = await tx.one('SELECT id FROM cities WHERE name=$1 AND id<>$2', [cityName, legacy.id]);
+      if (existing) {
+        await tx.query('UPDATE rescuers SET city_id=$1 WHERE city_id=$2', [existing.id, legacy.id]);
+        await tx.query('UPDATE loads SET city_id=$1 WHERE city_id=$2', [existing.id, legacy.id]);
+        await tx.query('DELETE FROM cities WHERE id=$1', [legacy.id]);
+      } else await tx.query('UPDATE cities SET name=$1 WHERE id=$2', [cityName, legacy.id]);
+    });
+  }
+  await ensureColumn(db, 'partner_locations', 'working_hours', 'TEXT');
   const addedLoadSearch = await ensureColumn(db, 'loads', 'search_text', 'TEXT');
+  await ensureColumn(db, 'loads', 'origin_latitude', 'DOUBLE PRECISION');
+  await ensureColumn(db, 'loads', 'origin_longitude', 'DOUBLE PRECISION');
   const addedRescuerSearch = await ensureColumn(db, 'rescuers', 'search_text', 'TEXT');
   if (addedLoadSearch || addedRescuerSearch) {
     const backfilled = await backfillSearchText(db, {

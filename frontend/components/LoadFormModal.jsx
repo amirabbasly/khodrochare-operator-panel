@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { CANCEL_REASON_SUGGESTIONS, FOLLOW_UPS, STATUSES } from '@/lib/constants';
 import { normalizePhoneInput, todayISO } from '@/lib/format';
-import { Field, Modal } from '@/components/ui';
+import { Field, Modal, ConfirmDialog } from '@/components/ui';
 import JalaliDateInput from '@/components/JalaliDateInput';
 import AmountInput from '@/components/AmountInput';
 import { LOAD_TYPES, formatAmount, previewCommission } from '@/lib/money';
 import { useToast } from '@/components/ToastProvider';
+import SuggestedRescuers from './SuggestedRescuers';
+import SuggestedWorkshops from './SuggestedWorkshops';
+import RescuerSearch from './RescuerSearch';
 
 const emptyForm = {
   loadDate: todayISO(),
@@ -18,6 +21,9 @@ const emptyForm = {
   carProblem: '',
   cityName: '',
   zoneName: '',
+  originLatitude: null,
+  originLongitude: null,
+  locationResolved: false,
   rescuerId: '',
   rescuerName: '',
   address: '',
@@ -32,23 +38,34 @@ const emptyForm = {
   isPaid: false,
 };
 
-export default function LoadFormModal({ open, onClose, onSaved, zones = [], rescuers = [], initial = null }) {
+export default function LoadFormModal({ open, onClose, onSaved, zones = [], initial = null }) {
   const toast = useToast();
   const [form, setForm] = useState(emptyForm);
   const [manualRescuer, setManualRescuer] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [locationOptions, setLocationOptions] = useState([]);
+  const [locationError, setLocationError] = useState('');
+  const [locationQuery, setLocationQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('main');
 
+  const [duplicate,setDuplicate]=useState(false);
   const isEdit = Boolean(initial?.id);
 
   useEffect(() => {
     if (!open) return;
+    setDuplicate(false);
     setFieldErrors({});
     setFormError('');
+    setActiveTab('main');
 
     if (initial) {
-      const hasKnownRescuer = rescuers.some((item) => Number(item.id) === Number(initial.rescuerId));
+      setLocationQuery(initial.address || '');
+      setLocationOptions([]);
+      setLocationError('');
+      const hasKnownRescuer = Boolean(initial.rescuerId);
       setManualRescuer(!hasKnownRescuer);
       setForm({
         loadDate: initial.loadDate || todayISO(),
@@ -58,6 +75,9 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
         carProblem: initial.carProblem || '',
         cityName: initial.cityName || '',
         zoneName: initial.zoneName || '',
+        originLatitude: initial.originLatitude ?? null,
+        originLongitude: initial.originLongitude ?? null,
+        locationResolved: Boolean(initial.cityName),
         rescuerId: hasKnownRescuer ? String(initial.rescuerId) : '',
         rescuerName: hasKnownRescuer ? '' : initial.rescuerName || '',
         address: initial.address || '',
@@ -71,26 +91,44 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
         isPaid: Boolean(initial.isPaid),
       });
     } else {
+      setLocationQuery('');
+      setLocationOptions([]);
+      setLocationError('');
       setManualRescuer(false);
       setForm({ ...emptyForm, loadDate: todayISO() });
     }
-  }, [open, initial, rescuers]);
-
-  const citySuggestions = useMemo(
-    () => zones.flatMap((zone) => zone.cities.map((city) => city.name)),
-    [zones]
-  );
-
-  const zoneSuggestions = useMemo(() => zones.map((zone) => zone.name), [zones]);
+  }, [open, initial]);
 
   const commission = previewCommission(form.amountReceived, form.loadType);
 
   const update = (key, value) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => ({ ...current, [key]: value,...(key==='cityName'?{rescuerId:'',rescuerName:''}:{}) }));
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
   };
 
-  const handleSubmit = async (event) => {
+  const selectLocation = (place) => {
+    setForm((current) => ({ ...current, cityName: place.city || '', zoneName: place.district || place.street || '', address: place.label || current.address, originLatitude: place.latitude == null ? null : Number(place.latitude), originLongitude: place.longitude == null ? null : Number(place.longitude), locationResolved: true, rescuerId: '', rescuerName: '' }));
+    setManualRescuer(false);
+    setLocationQuery(place.label || '');
+    setLocationOptions([]);
+    setLocationError('');
+  };
+
+  const searchLocation = async () => {
+    const query = locationQuery.trim();
+    if (query.length < 3) { setLocationError('حداقل سه حرف از نشانی یا محدوده را وارد کنید.'); return; }
+    setLocationBusy(true); setLocationError('');
+    try {
+      const places = await api.get('/rescuers/search-location', { q: query });
+      const items = Array.isArray(places) ? places : places.items || [];
+      setLocationOptions(items);
+      if (!items.length) setLocationError('موقعیتی برای این نشانی پیدا نشد.');
+    } catch (error) { setLocationError(error.message === 'Address search unavailable' ? 'سرویس نقشه موقتاً پاسخ نمی‌دهد؛ نام شهر را هم وارد کنید یا از محدوده‌های ثبت‌شده استفاده کنید.' : error.message || 'جست‌وجوی موقعیت انجام نشد.'); }
+    finally { setLocationBusy(false); }
+  };
+
+  const handleSubmit = async (event,confirmExistingCustomer=false) => {
+    if(saving)return;
     event.preventDefault();
     setSaving(true);
     setFormError('');
@@ -103,6 +141,9 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
     }
     if (!form.vehicleName.trim()) clientErrors.vehicleName = 'نام خودرو الزامی است.';
     if (!form.carProblem.trim()) clientErrors.carProblem = 'مشکل خودرو الزامی است.';
+    if ((!isEdit || !form.cityName) && (!form.cityName || !form.locationResolved)) {
+      clientErrors.location = 'محدودهٔ بار را جست‌وجو و یکی از موقعیت‌های پیشنهادی را انتخاب کنید.';
+    }
     if (!form.rescuerId && !manualRescuer && !form.rescuerName.trim()) {
       clientErrors.rescuerName = 'امدادگر را انتخاب کنید یا نام او را وارد کنید.';
     }
@@ -115,11 +156,14 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
 
     if (Object.keys(clientErrors).length) {
       setFieldErrors(clientErrors);
+      const keys = Object.keys(clientErrors);
+      setActiveTab(keys.some(key => ['amountReceived','loadType','garageDispatched','isPaid','status','followUp','cancelReason'].includes(key)) ? 'finance' : keys.some(key => ['address','description'].includes(key)) ? 'optional' : 'main');
       setSaving(false);
       return;
     }
 
     const payload = {
+      confirmExistingCustomer,
       loadDate: form.loadDate,
       customerName: form.customerName.trim(),
       customerPhone: normalizePhoneInput(form.customerPhone),
@@ -127,6 +171,8 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
       carProblem: form.carProblem.trim(),
       cityName: form.cityName.trim() || null,
       zoneName: form.zoneName.trim() || null,
+      originLatitude: form.originLatitude === null ? null : Number(form.originLatitude),
+      originLongitude: form.originLongitude === null ? null : Number(form.originLongitude),
       rescuerId: !manualRescuer && form.rescuerId ? Number(form.rescuerId) : null,
       rescuerName: manualRescuer ? form.rescuerName.trim() : null,
       address: form.address.trim() || null,
@@ -148,12 +194,16 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
       onSaved?.(response.item);
       onClose?.();
     } catch (error) {
+      if(error.details?.some?.(item=>item.field==='duplicateCustomer')){setDuplicate(true);return;}
+      setDuplicate(false);
       const details = Array.isArray(error.details) ? error.details : [];
       const mapped = {};
       details.forEach((detail) => {
         if (detail.field) mapped[detail.field] = detail.message;
       });
       setFieldErrors(mapped);
+      const keys = Object.keys(mapped);
+      setActiveTab(keys.some(key => ['amountReceived','loadType','garageDispatched','isPaid','status','followUp','cancelReason'].includes(key)) ? 'finance' : keys.some(key => ['address','description'].includes(key)) ? 'optional' : 'main');
       setFormError(error.message);
     } finally {
       setSaving(false);
@@ -161,11 +211,13 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
   };
 
   return (
+    <>
+    <ConfirmDialog open={open&&duplicate} title="این مشتری قدیمی است" description="آیا مایل به ثبت مجدد رکورد هستید؟" confirmText="بله، ثبت مجدد رکورد" tone="primary" busy={saving} onClose={()=>{if(!saving)setDuplicate(false);}} onConfirm={()=>void handleSubmit({preventDefault(){}},true)}/>
     <Modal
-      open={open}
+      open={open&&!duplicate}
       title={isEdit ? `ویرایش بار #${initial?.id}` : 'ثبت بار جدید'}
       subtitle="اطلاعات امدادخواه و امدادگر را کامل وارد کنید."
-      onClose={onClose}
+      onClose={()=>{if(!saving)onClose?.();}}
       footer={
         <>
           {formError ? <span className="modal-note" style={{ color: 'var(--danger)' }}>{formError}</span> : null}
@@ -179,10 +231,15 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
         </>
       }
     >
-      <form id="load-form" onSubmit={handleSubmit} className="form-grid">
+      <form id="load-form" onSubmit={handleSubmit}>
+        <div className="form-tabs" role="tablist" aria-label="بخش‌های ثبت بار">
+          {[['main','اطلاعات اصلی'],['finance','مالی و پیگیری'],['optional','اطلاعات اختیاری']].map(([id,label])=><button key={id} type="button" role="tab" id={`load-tab-${id}`} aria-selected={activeTab===id} aria-controls={`load-panel-${id}`} className={`form-tab ${activeTab===id?'active':''}`} onClick={()=>setActiveTab(id)}>{label}</button>)}
+        </div>
+        {activeTab==='main'&&<div role="tabpanel" id="load-panel-main" aria-labelledby="load-tab-main" className="form-grid form-tab-panel">
         <Field
           label="تاریخ بار (شمسی)"
           required
+          className="full load-date-field"
           error={fieldErrors.loadDate}
           hint="به صورت ۱۴۰۴/۰۸/۱۳ تایپ کنید"
         >
@@ -194,6 +251,12 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
           />
         </Field>
 
+        <section className="load-customer-box full" aria-labelledby="load-customer-heading">
+          <header className="load-section-heading">
+            <span className="load-section-icon" aria-hidden="true">۱</span>
+            <div><h3 id="load-customer-heading">اطلاعات امدادخواه و خودرو</h3><p>مشخصات تماس و وضعیت خودروی امدادخواه را وارد کنید.</p></div>
+          </header>
+          <div className="form-grid load-customer-grid">
         <Field label="شماره تماس امدادخواه" required error={fieldErrors.customerPhone}>
           <input
             type="tel"
@@ -235,40 +298,24 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
           />
         </Field>
 
-        <Field
-          label="شهر"
-          error={fieldErrors.cityName}
-          hint="شهر را تایپ کنید؛ نام‌های تکرارشده به‌صورت پیشنهاد نمایش داده می‌شوند."
-        >
-          <input
-            type="text"
-            list="load-city-suggestions"
-            placeholder="مثلاً محمودآباد"
-            value={form.cityName}
-            onChange={(event) => update('cityName', event.target.value)}
-          />
-          <datalist id="load-city-suggestions">
-            {citySuggestions.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
+        <Field label="محدوده و نشانی بار" required error={fieldErrors.location} className="full" hint="نام محله را وارد کنید؛ اگر نام در چند شهر مشترک باشد، شهر را هم بنویسید. شهر و محدوده خودکار تشخیص داده می‌شوند.">
+          <div className="location-search-row">
+            <input type="text" value={locationQuery} placeholder="مثلاً تجریش یا سعادت‌آباد" onChange={(event) => { setLocationQuery(event.target.value); setLocationOptions([]); setLocationError(''); setForm((current) => ({ ...current, cityName: '', zoneName: '', originLatitude: null, originLongitude: null, locationResolved: false, address: '', rescuerId: '', rescuerName: '' })); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchLocation(); } }} />
+            <button type="button" className="btn btn-outline" onClick={() => void searchLocation()} disabled={locationBusy}>{locationBusy ? 'در حال جست‌وجو…' : 'جست‌وجوی محدوده'}</button>
+          </div>
+          {locationError ? <span className="field-error" role="alert">{locationError}</span> : null}
+          {locationOptions.length ? <div className="location-options" role="listbox" aria-label="موقعیت‌های پیشنهادی">{locationOptions.map((place) => <button key={place.id || `${place.latitude}-${place.longitude}`} type="button" role="option" className="location-option" onClick={() => selectLocation(place)}><strong>{place.district || place.street || place.city || 'محدوده'}</strong><span><strong>{place.city || 'شهر نامشخص'}</strong>{place.province ? ` · استان ${place.province}` : ''}{place.district ? ` · ${place.district}` : ''}<br />{place.label}</span></button>)}</div> : null}
+          {form.locationResolved && form.cityName ? <div className="location-detected"><strong>شهر: {form.cityName}</strong>{form.zoneName ? <span>محدوده: {form.zoneName}</span> : null}<span>{form.address}</span></div> : null}
+          {form.locationResolved && form.originLatitude == null ? <small className="location-approximation">موقعیت از فهرست شهرها و محدوده‌ها تشخیص داده شد؛ پیشنهاد امدادگران بر اساس همین شهر و محدوده انجام می‌شود.</small> : null}
         </Field>
+          </div>
+        </section>
 
-        <Field label="محدوده" error={fieldErrors.zoneName} hint="محدوده‌ی فعالیت را خودتان تایپ کنید.">
-          <input
-            type="text"
-            list="load-zone-suggestions"
-            placeholder="مثلاً محدوده‌ی مرکزی"
-            value={form.zoneName}
-            onChange={(event) => update('zoneName', event.target.value)}
-          />
-          <datalist id="load-zone-suggestions">
-            {zoneSuggestions.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </Field>
-
+        <section className="load-rescuer-box full" aria-labelledby="load-rescuer-heading">
+          <header className="load-section-heading">
+            <span className="load-section-icon" aria-hidden="true">۲</span>
+            <div><h3 id="load-rescuer-heading">انتخاب امدادگر</h3><p>ابتدا محدودهٔ بار را تعیین کنید؛ سپس امدادگر همان شهر را جست‌وجو و انتخاب کنید.</p></div>
+          </header>
         <Field
           label="امدادگر"
           required
@@ -283,28 +330,7 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
               onChange={(event) => update('rescuerName', event.target.value)}
             />
           ) : (
-            <select
-              value={form.rescuerId}
-              onChange={(event) => {
-                if (event.target.value === '__manual__') {
-                  setManualRescuer(true);
-                  update('rescuerId', '');
-                } else {
-                  update('rescuerId', event.target.value);
-                }
-              }}
-            >
-              <option value="">— انتخاب امدادگر —</option>
-              {rescuers.map((rescuer) => (
-                <option key={rescuer.id} value={rescuer.id}>
-                  {rescuer.fullName}
-                  {rescuer.cityName ? ` — ${rescuer.cityName}` : ''}
-                  {rescuer.workType === 'garage' ? ' ⭐' : ''}
-                  {rescuer.isActive === false ? ' (غیرفعال)' : ''}
-                </option>
-              ))}
-              <option value="__manual__">➕ امدادگر خارج از فهرست (ورود دستی)</option>
-            </select>
+            <RescuerSearch cityName={form.cityName} zoneName={form.zoneName} value={form.rescuerId} selectedName={form.rescuerName||initial?.rescuerName} onSelect={item=>setForm(old=>({...old,rescuerId:item?String(item.id):'',rescuerName:item?.fullName||''}))} onManual={()=>{setManualRescuer(true);update('rescuerId','');}}/>
           )}
           {manualRescuer ? (
             <button
@@ -321,23 +347,14 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
           ) : null}
         </Field>
 
-        <Field label="آدرس امدادخواه" error={fieldErrors.address} className="full">
-          <input
-            type="text"
-            placeholder="آدرس منزل امدادخواه (اختیاری)"
-            value={form.address}
-            onChange={(event) => update('address', event.target.value)}
-          />
-        </Field>
+        <SuggestedRescuers form={form} onSelect={item=>{setManualRescuer(false);setForm(old=>({...old,rescuerId:String(item.id),rescuerName:item.fullName}));}}/>
 
-        <Field label="توضیحات / علت کنسلی" error={fieldErrors.description} className="full">
-          <textarea
-            placeholder="علت کنسلی بار یا توضیح تکمیلی درباره‌ی درخواست…"
-            value={form.description}
-            onChange={(event) => update('description', event.target.value)}
-          />
-        </Field>
 
+        {form.loadType==='garage_dispatch'&&<SuggestedWorkshops form={form}/>}
+        </section>
+        </div>}
+
+        {activeTab==='finance'&&<div role="tabpanel" id="load-panel-finance" aria-labelledby="load-tab-finance" className="form-grid form-tab-panel">
         <div className="field full money-panel">
           <div className="money-panel-title">💰 اطلاعات مالی بار</div>
 
@@ -439,7 +456,15 @@ export default function LoadFormModal({ open, onClose, onSaved, zones = [], resc
             </datalist>
           </Field>
         ) : null}
+        </div>}
+
+        {activeTab==='optional'&&<div role="tabpanel" id="load-panel-optional" aria-labelledby="load-tab-optional" className="form-grid form-tab-panel">
+          {form.locationResolved ? <Field label="نشانی دقیق امدادخواه" error={fieldErrors.address} className="full" hint="در صورت نیاز، پلاک و جزئیات نشانی را اینجا وارد کنید."><input type="text" placeholder="خیابان، کوچه، پلاک یا نشانهٔ نزدیک" value={form.address} onChange={(event) => update('address', event.target.value)} /></Field> : <p className="form-tab-hint">پس از انتخاب محدوده، امکان وارد کردن نشانی دقیق در این تب نمایش داده می‌شود.</p>}
+          <Field label="توضیحات تکمیلی" error={fieldErrors.description} className="full">
+            <textarea placeholder="توضیحات اختیاری دربارهٔ بار…" value={form.description} onChange={(event) => update('description', event.target.value)} />
+          </Field>
+        </div>}
       </form>
-    </Modal>
+    </Modal></>
   );
 }

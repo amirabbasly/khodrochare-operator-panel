@@ -44,7 +44,24 @@ const LOAD_TYPE_LABELS = {
 
 function publicRescuer(row) {
   if (!row) return null;
+  const cityDisplay = (value) => {
+    if (!value) return null;
+    const name = String(value).trim();
+    const unprefixed = name.replace(/^(استان|شهرستان|شهر)\s+/u, '');
+    const knownCity = unprefixed !== name
+      && require('../services/iranGeography').cities.some((item) => !item.area && item.city === unprefixed);
+    return knownCity ? unprefixed : name;
+  };
   return {
+    workingHours: require('../services/workingHours').decodeHours(row.working_hours),
+    appUserId: row.app_user_id || null,
+    matchedAppUserId: row.matched_app_user_id || null,
+    hasAppAccount: Boolean(row.app_user_id || row.matched_app_user_id),
+    appVerificationStatus: row.verification_status || null,
+    matchedAppVerificationStatus: row.matched_verification_status || null,
+    appVerified: row.verification_status === 'APPROVED',
+    appCity: cityDisplay(row.activity_city), appDistrict: row.activity_district || null,
+    appSyncedAt: row.synced_at || null,
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
@@ -55,7 +72,11 @@ function publicRescuer(row) {
     zoneId: row.zone_id,
     zoneName: row.zone_name || null,
     cityId: row.city_id,
-    cityName: row.city_name || null,
+    cityName: cityDisplay(row.city_name),
+    activityLatitude: row.activity_latitude === null || row.activity_latitude === undefined ? null : Number(row.activity_latitude),
+    activityLongitude: row.activity_longitude === null || row.activity_longitude === undefined ? null : Number(row.activity_longitude),
+    activityRadiusKm: Number(row.activity_radius_km || 60),
+    workTypes: row.merged_work_types ? JSON.parse(row.merged_work_types) : [row.work_type],
     workType: row.work_type,
     workTypeLabel: WORK_TYPE_LABELS[row.work_type] || row.work_type,
     isSpecial: row.work_type === 'garage',
@@ -93,12 +114,15 @@ function publicLoad(row) {
     customerName: row.customer_name,
     rescuerId: row.rescuer_id,
     rescuerName: row.rescuer_name,
+    rescuerPhone: row.rescuer_phone || null,
     address: row.address,
     description: row.description,
     zoneId: row.zone_id,
     zoneName: row.zone_name || null,
     cityId: row.city_id,
     cityName: row.city_name || null,
+    originLatitude: row.origin_latitude === null || row.origin_latitude === undefined ? null : Number(row.origin_latitude),
+    originLongitude: row.origin_longitude === null || row.origin_longitude === undefined ? null : Number(row.origin_longitude),
     status: row.status,
     statusLabel: STATUS_LABELS[row.status] || row.status,
     cancelReason: row.cancel_reason,

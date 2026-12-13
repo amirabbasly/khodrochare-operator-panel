@@ -36,8 +36,9 @@ router.use(authRequired);
 
 const LOAD_SELECT = `
   l.id, l.load_date, l.vehicle_name, l.customer_phone, l.car_problem, l.customer_name,
-  l.rescuer_id, l.rescuer_name, l.address, l.description,
+  l.rescuer_id, l.rescuer_name, r.phone AS rescuer_phone, l.address, l.description,
   l.zone_id, z.name AS zone_name, l.city_id, c.name AS city_name,
+  l.origin_latitude, l.origin_longitude,
   l.status, l.cancel_reason, l.follow_up, l.created_by,
   u.username AS created_by_username,
   l.amount_received, l.load_type, l.garage_dispatched,
@@ -60,7 +61,9 @@ const LOAD_FROM = `
 
 async function fetchLoad(db, id) {
   const row = await db.one(`SELECT ${LOAD_SELECT} ${LOAD_FROM} WHERE l.id = $1`, [id]);
-  return row ? publicLoad(row) : null;
+  if(!row)return null;
+  const statuses=await require('../services/loadSms').loadSmsStatuses(db,[row]);
+  return {...publicLoad(row),sms:statuses.get(row.id)};
 }
 
 function buildFilters(query) {
@@ -144,8 +147,9 @@ router.get(
       ? await db.one('SELECT day FROM day_closures WHERE day = $1::date', [req.query.date])
       : null;
 
+    const sms=await require('../services/loadSms').loadSmsStatuses(db,rows);
     res.json({
-      items: rows.map(publicLoad),
+      items: rows.map(row=>({...publicLoad(row),sms:sms.get(row.id)})),
       pagination: paginationMeta({ page, limit, total }),
       summary: {
         total: Number(summaryRow?.total || 0),
@@ -255,6 +259,7 @@ router.get(
 
 const createSchema = z
   .object({
+    confirmExistingCustomer: z.boolean().optional().default(false),
     loadDate: dateStr.optional(),
     vehicleName: text(120).min(1, 'نام خودرو را وارد کنید.'),
     customerPhone: phone,
@@ -269,6 +274,8 @@ const createSchema = z
     // شهر و محدوده به صورت متن آزف (تایپ اپراتور) هم پذیرفته می‌شود
     cityName: optionalText(80),
     zoneName: optionalText(80),
+    originLatitude: z.number().min(-90).max(90).nullable().optional(),
+    originLongitude: z.number().min(-180).max(180).nullable().optional(),
     status: statusEnum.optional().default('pending'),
     cancelReason: optionalText(200),
     followUp: followUpEnum.optional().default('not_done'),
@@ -285,6 +292,10 @@ const createSchema = z
   .refine((data) => data.status !== 'cancelled' || data.cancelReason, {
     message: 'برای ثبت بار کنسل‌شده، دلیل کنسلی را وارد کنید.',
     path: ['cancelReason'],
+  })
+  .refine((data) => data.cityName || data.cityId, {
+    message: 'شهر بار را از موقعیت‌های پیشنهادی انتخاب کنید تا محدوده درست ثبت شود.',
+    path: ['location'],
   });
 
 async function resolveLoadRelations(db, { cityId, zoneId, cityName, zoneName, rescuerId, rescuerName }) {
@@ -315,6 +326,8 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = parse(createSchema, req.body);
     const db = await getDb();
+    const existing=await db.one('SELECT id FROM loads WHERE customer_phone=$1 LIMIT 1',[data.customerPhone]);
+    if(existing&&!data.confirmExistingCustomer)throw new ApiError(409,'این مشتری قدیمی است؛ آیا مایل به ثبت مجدد رکورد هستید؟','DUPLICATE_CUSTOMER',[{field:'duplicateCustomer',message:'confirm'}]);
     const loadDate = data.loadDate || todayStr();
 
     await assertDayOpen(db, loadDate);
@@ -323,20 +336,21 @@ router.post(
     const amountReceived = normalizeAmount(data.amountReceived);
     const commission = computeCommission(amountReceived, data.loadType);
 
-    const created = await db.one(
+    const item = await db.transaction(async tx=>{
+    const created = await tx.one(
       `INSERT INTO loads
         (load_date, vehicle_name, customer_phone, car_problem, customer_name,
-         rescuer_id, rescuer_name, address, description, zone_id, city_id,
+         rescuer_id, rescuer_name, address, description, zone_id, city_id, origin_latitude, origin_longitude,
          status, cancel_reason, follow_up, created_by,
          amount_received, load_type, garage_dispatched, commission_rate, commission_amount,
          is_paid, paid_at, paid_by, paid_amount)
        VALUES ($1::date, $2::text, $3::text, $4::text, $5::text, $6::int, $7::text, $8::text,
-               $9::text, $10::int, $11::int, $12::text, $13::text, $14::text, $15::int,
-               $16::bigint, $17::text, $18::boolean, $19::numeric, $20::bigint,
-               $21::boolean,
-               CASE WHEN $21::boolean THEN NOW() ELSE NULL END,
-               CASE WHEN $21::boolean THEN $22::int ELSE NULL END,
-               CASE WHEN $21::boolean THEN $20::bigint ELSE NULL END)
+               $9::text, $10::int, $11::int, $12::double precision, $13::double precision, $14::text, $15::text, $16::text, $17::int,
+               $18::bigint, $19::text, $20::boolean, $21::numeric, $22::bigint,
+               $23::boolean,
+               CASE WHEN $23::boolean THEN NOW() ELSE NULL END,
+               CASE WHEN $23::boolean THEN $24::int ELSE NULL END,
+               CASE WHEN $23::boolean THEN $22::bigint ELSE NULL END)
        RETURNING id`,
       [
         loadDate,
@@ -350,6 +364,8 @@ router.post(
         data.description,
         relations.zoneId,
         relations.cityId,
+        data.originLatitude ?? null,
+        data.originLongitude ?? null,
         data.status,
         data.status === 'cancelled' ? data.cancelReason : null,
         data.followUp,
@@ -364,8 +380,10 @@ router.post(
       ]
     );
 
-    await rebuildLoadSearchText(db, created.id);
-    const item = await fetchLoad(db, created.id);
+    await rebuildLoadSearchText(tx, created.id);
+    await require('../services/loadSms').enqueueLoadSms(tx,created.id);
+    return fetchLoad(tx,created.id);
+    });
     res.status(201).json({ item, message: 'بار جدید با موفقیت ثبت شد.' });
   })
 );
@@ -384,6 +402,8 @@ const updateSchema = z.object({
   zoneId: idSchema.nullish(),
   cityName: optionalText(80),
   zoneName: optionalText(80),
+  originLatitude: z.number().min(-90).max(90).nullable().optional(),
+  originLongitude: z.number().min(-180).max(180).nullable().optional(),
   status: statusEnum.optional(),
   cancelReason: optionalText(200),
   followUp: followUpEnum.optional(),
@@ -422,9 +442,9 @@ router.patch(
     if (['cityId', 'zoneId', 'cityName', 'zoneName'].some((field) => field in req.body)) {
       const relations = await resolveLoadRelations(db, {
         cityId: data.cityId ?? null,
-        zoneId: data.cityId ? null : data.zoneId ?? null,
+        zoneId: data.zoneId ?? null,
         cityName: data.cityName ?? null,
-        zoneName: data.cityName ? null : data.zoneName ?? null,
+        zoneName: data.zoneName ?? null,
       });
       location = {
         city_id: data.cityName || 'cityId' in req.body ? relations.cityId : current.city_id || null,
@@ -490,6 +510,8 @@ router.patch(
       car_problem: data.carProblem,
       customer_name: data.customerName,
       address: 'address' in req.body ? data.address : undefined,
+      origin_latitude: 'originLatitude' in req.body ? data.originLatitude : undefined,
+      origin_longitude: 'originLongitude' in req.body ? data.originLongitude : undefined,
       description: 'description' in req.body ? data.description : undefined,
       status: data.status,
       cancel_reason: nextStatus === 'cancelled' ? nextCancelReason : null,
@@ -504,13 +526,16 @@ router.patch(
 
     if (changes.isEmpty) throw ApiError.badRequest('هیچ تغییری برای به‌روزرسانی ارسال نشده است.');
 
-    await db.query(
+    const item = await db.transaction(async tx=>{
+    await tx.query(
       `UPDATE loads SET ${changes.sql}, updated_at = NOW() WHERE id = $${changes.nextIndex}`,
       [...changes.params, loadId]
     );
 
-    await rebuildLoadSearchText(db, loadId);
-    const item = await fetchLoad(db, loadId);
+    await rebuildLoadSearchText(tx, loadId);
+    if('rescuerId' in req.body && data.rescuerId!==current.rescuer_id)await require('../services/loadSms').enqueueLoadSms(tx,loadId,{customer:false});
+    return fetchLoad(tx,loadId);
+    });
     res.json({ item, message: 'بار به‌روزرسانی شد.' });
   })
 );

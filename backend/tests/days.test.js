@@ -96,7 +96,7 @@ test('ثبت بار در روز بسته‌شده ممنوع است', async () =
     .send({
       loadDate: day,
       vehicleName: 'سمند',
-      customerPhone: '09121110000',
+      confirmExistingCustomer: true, customerPhone: '09121110000',
       carProblem: 'تست',
       customerName: 'تست روز بسته',
       rescuerName: 'امدادگر آزاد',

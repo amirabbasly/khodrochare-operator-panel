@@ -2,17 +2,17 @@
 
 const { ApiError } = require('./http');
 
-/**
- * اپراتور، شهر و محدوده را خودش تایپ می‌کند (نه انتخاب از لیست).
- * این ماژول نام‌های تایپ‌شده را به رکوردهای zones / cities تبدیل می‌کند تا
- * آمارگیری بر اساس منطقه همچنان دقیق بماند.
- */
+/** تبدیل شهر و محدودهٔ تشخیص‌داده‌شده به رکوردهای zones / cities برای حفظ آمار منطقه‌ای. */
 
 function cleanName(value) {
   const text = String(value ?? '')
     .replace(/\s+/g, ' ')
     .trim();
   return text ? text.slice(0, 80) : null;
+}
+
+function cleanCityName(value) {
+  return cleanName(value);
 }
 
 const UNKNOWN_ZONE = 'نامشخص';
@@ -35,10 +35,21 @@ async function findOrCreateZone(db, rawName) {
 }
 
 async function findOrCreateCity(db, { name, zoneId }) {
-  const cityName = cleanName(name);
+  let cityName = cleanCityName(name);
   if (!cityName) return null;
 
-  const existing = await db.one('SELECT id, zone_id FROM cities WHERE name = $1', [cityName]);
+  let existing = await db.one('SELECT id, zone_id FROM cities WHERE name = $1', [cityName]);
+  // Accept administrative prefixes when they identify an existing canonical
+  // city, while preserving legitimate custom names such as "شهر جدید".
+  if (!existing) {
+    const unprefixed = cityName.replace(/^(استان|شهرستان|شهر)\s+/u, '');
+    const knownCity = unprefixed !== cityName
+      && require('../services/iranGeography').cities.some((item) => !item.area && item.city === unprefixed);
+    if (knownCity) {
+      existing = await db.one('SELECT id, zone_id FROM cities WHERE name = $1', [unprefixed]);
+      if (existing) cityName = unprefixed;
+    }
+  }
   if (existing) return { cityId: existing.id, zoneId: existing.zone_id };
 
   const resolvedZoneId = zoneId || (await findOrCreateZone(db, UNKNOWN_ZONE));
@@ -63,6 +74,13 @@ async function resolveLocation(db, { zoneId = null, cityId = null, zoneName = nu
   let resolvedZoneId = zoneId ?? null;
   let resolvedCityId = cityId ?? null;
 
+  // محدوده‌ای که اپراتور صریحاً وارد می‌کند برای همین بار معتبر است؛
+  // zone_id پیش‌فرض شهر نباید آن را بازنویسی کند.
+  if (zoneName) {
+    const zone = await findOrCreateZone(db, zoneName);
+    if (zone) resolvedZoneId = zone;
+  }
+
   if (resolvedCityId) {
     const city = await db.one('SELECT id, zone_id FROM cities WHERE id = $1', [resolvedCityId]);
     if (!city) {
@@ -73,16 +91,13 @@ async function resolveLocation(db, { zoneId = null, cityId = null, zoneName = nu
     return { cityId: resolvedCityId, zoneId: resolvedZoneId ?? city.zone_id };
   }
 
-  if (zoneName) {
-    const zone = await findOrCreateZone(db, zoneName);
-    if (zone) resolvedZoneId = zone;
-  }
-
   if (cityName) {
     const city = await findOrCreateCity(db, { name: cityName, zoneId: resolvedZoneId });
     if (city) {
       resolvedCityId = city.cityId;
-      resolvedZoneId = city.zoneId ?? resolvedZoneId;
+      // شهرهای موجود ممکن است محدوده‌ی پیش‌فرض قدیمی داشته باشند؛ فقط
+      // در نبود محدوده‌ی صریح از آن مقدار به‌عنوان پیش‌فرض استفاده می‌کنیم.
+      resolvedZoneId = resolvedZoneId ?? city.zoneId;
     }
   }
 
@@ -98,4 +113,4 @@ async function resolveLocation(db, { zoneId = null, cityId = null, zoneName = nu
   return { cityId: resolvedCityId, zoneId: resolvedZoneId };
 }
 
-module.exports = { cleanName, findOrCreateZone, findOrCreateCity, resolveLocation, UNKNOWN_ZONE };
+module.exports = { cleanName, cleanCityName, findOrCreateZone, findOrCreateCity, resolveLocation, UNKNOWN_ZONE };
