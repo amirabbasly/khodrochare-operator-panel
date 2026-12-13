@@ -11,12 +11,22 @@ const statusLabel={PENDING:'در انتظار پرداخت',PAID:'پرداخت�
 const tone={PENDING:'warning',PAID:'success',EXPIRED:'neutral',FAILED:'danger'};
 const driverStatus={PENDING:'در انتظار تأیید',APPROVED:'تأییدشده',NEEDS_CORRECTION:'نیازمند اصلاح'};
 const inputStyle={width:'100%',minHeight:44,padding:'10px 12px',border:'1px solid var(--line-strong)',borderRadius:12,background:'var(--surface)',color:'var(--ink)',font:'inherit'};
+const fa2=value=>Number(value).toLocaleString('fa-IR',{minimumIntegerDigits:2,useGrouping:false});
+function remainingTime(expiresAt,now){
+ if(now===null)return 'در حال محاسبه…';
+ const deadline=Date.parse(expiresAt||'');if(!Number.isFinite(deadline))return 'زمان نامشخص';
+ const seconds=Math.floor((deadline-now)/1000);if(seconds<=0)return 'مهلت پرداخت به پایان رسیده';
+ const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60),rest=seconds%60;
+ return `${days?`${days.toLocaleString('fa-IR')} روز و `:''}${fa2(hours)}:${fa2(minutes)}:${fa2(rest)}`;
+}
 export default function FinancePage(){
  const [items,setItems]=useState([]),[drivers,setDrivers]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[statusFilter,setStatusFilter]=useState('ALL');
+ const [now,setNow]=useState(null);
  const [form,setForm]=useState({driverId:'',amountToman:'',note:'',durationMinutes:'30'});
  const load=useCallback(async()=>{setLoading(true);try{const [linksResult,driversResult]=await Promise.allSettled([api.get('/finance/payment-links'),api.get('/finance/drivers')]);if(linksResult.status==='fulfilled')setItems(linksResult.value.items||[]);if(driversResult.status==='fulfilled')setDrivers(driversResult.value.items||[]);const errors=[linksResult,driversResult].filter(x=>x.status==='rejected').map(x=>x.reason?.message).filter(Boolean);setError(errors.join(' — '));}finally{setLoading(false);}},[]);
  useEffect(()=>{load();},[load]);
  useEffect(()=>{const timer=setInterval(async()=>{try{const latest=await api.get('/finance/payment-links');setItems(latest.items||[]);}catch{}},20000);return()=>clearInterval(timer);},[]);
+ useEffect(()=>{const tick=()=>setNow(Date.now());tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer);},[]);
  const filtered=useMemo(()=>items.filter(item=>statusFilter==='ALL'||item.status===statusFilter),[items,statusFilter]);
  async function create(e){e.preventDefault();setBusy(true);setError('');setNotice('');try{const result=await api.post('/finance/payment-links',{...form,amountToman:Number(form.amountToman),durationMinutes:Number(form.durationMinutes)});setNotice(result.notice||'لینک درگاه ساخته و پیامک ارسال شد.');setForm({driverId:'',amountToman:'',note:'',durationMinutes:'30'});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  const count=state=>items.filter(item=>item.status===state).length;
@@ -31,6 +41,6 @@ export default function FinancePage(){
  <button className="btn btn-primary" disabled={busy||!drivers.length}>{busy?'در حال ساخت و ارسال…':'ساخت لینک و ارسال پیامک'}</button>{!drivers.length&&<small>امدادگر متصل به حساب اپلیکیشن یافت نشد.</small>}
  </form></Card>
  <Card title="لینک‌های پرداخت" hint="برای مشاهده جزئیات کامل هر لینک، کارت آن را باز کنید." action={<div className="finance-filters">{[['ALL','همه'],['PENDING','در انتظار'],['PAID','پرداخت‌شده'],['EXPIRED','منقضی'],['FAILED','ناموفق']].map(([value,label])=><button key={value} className={statusFilter===value?'active':''} onClick={()=>setStatusFilter(value)}>{label}</button>)}</div>}>
- {loading?<Loader/>:!filtered.length?<EmptyState title="لینکی در این وضعیت وجود ندارد"/>:<div className="finance-cards">{filtered.map(item=><Link href={`/finance/${item.id}`} key={item.id} className="finance-card"><div className="finance-card-top"><strong>{item.driverName}</strong><Badge tone={tone[item.status]||'neutral'}>{statusLabel[item.status]||item.status}</Badge></div><div className="finance-amount">{formatAmount(item.amountToman)} <small>تومان</small></div><p>{item.note}</p><div className="finance-meta"><span>اعتبار تا {faDate(item.expiresAt)}</span><span>پیامک: {item.sms?.status==='SENT'?'ارسال شد':item.sms?'ناموفق':'نامشخص'}</span></div><span className="finance-open">نمایش جزئیات ←</span></Link>)}</div>}
+ {loading?<Loader/>:!filtered.length?<EmptyState title="لینکی در این وضعیت وجود ندارد"/>:<div className="finance-cards">{filtered.map(item=>{const left=now===null?null:Date.parse(item.expiresAt)-now;return <Link href={`/finance/${item.id}`} key={item.id} className="finance-card"><div className="finance-card-top"><strong>{item.driverName}</strong><Badge tone={tone[item.status]||'neutral'}>{statusLabel[item.status]||item.status}</Badge></div><div className="finance-amount">{formatAmount(item.amountToman)} <small>تومان</small></div>{item.status==='PENDING'&&<div className={`finance-countdown${left!==null&&left<=10*60*1000?' urgent':''}`} aria-live="off"><span>زمان باقی‌مانده تا انقضا</span><strong>{remainingTime(item.expiresAt,now)}</strong></div>}<p>{item.note}</p><div className="finance-meta"><span>اعتبار تا {faDate(item.expiresAt)}</span><span>پیامک: {item.sms?.status==='SENT'?'ارسال شد':item.sms?'ناموفق':'نامشخص'}</span></div><span className="finance-open">نمایش جزئیات ←</span></Link>})}</div>}
  </Card></div>;
 }
