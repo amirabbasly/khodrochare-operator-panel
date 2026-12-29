@@ -396,19 +396,18 @@ systemctl status postgresql --no-pager
 
 ```bash
 cd /var/www/khodrochare-panel
-cp .env.example .env && nano .env      # JWT_SECRET، ADMIN_PASSWORD، CORS_ORIGINS
+cp .env.example .env && nano .env      # JWT_SECRET، DB_PASSWORD، PANEL_ADMIN_PHONE و تنظیم پیامک
 
 # پورت‌های میزبان را عوض کنید تا با اپ‌های موجود تداخل نکند
 cat > .env.docker <<'EOF'
-WEB_PORT=3100
 API_PORT=4100
+WEB_PORT=3100
 EOF
 
-docker compose --env-file .env up -d --build
-docker compose ps
+bash deploy/docker-up.sh --pull
 ```
 
-در این حالت Nginx همان بالا دست نمی‌خورد (همان upstream روی 3100/4100).
+فایل `.env` منبع تنظیمات و رازهاست؛ `.env.docker` فقط پورت‌های میزبان را تعیین می‌کند. دستور Compose را با `--env-file .env.docker` اجرا نکنید، چون در آن حالت Compose مقادیر JWT، دیتابیس و مدیر را از `.env` نمی‌خواند. اسکریپت بالا سرویس‌ها را build و بالا می‌آورد، سلامت API و وب را بررسی می‌کند و migration را داخل API اجرا می‌کند. Nginx باید به پورت‌های وب/API تعریف‌شده در این فایل‌ها اشاره کند.
 توجه: دیتابیس این compose داخل کانتینر است؛ اگر می‌خواهید از PostgreSQL سرور استفاده کند،
 در `docker-compose.yml` سرویس `db` را حذف و `DATABASE_URL` را به `127.0.0.1` اشاره دهید
 (در Docker باید `host.docker.internal` یا IP سرور باشد).

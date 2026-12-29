@@ -83,7 +83,7 @@ cp .env.example .env
 nano .env                     # JWT_SECRET و رمزها را تغییر دهید
 
 # 2) ساخت و اجرا
-docker compose up -d --build
+bash deploy/docker-up.sh
 
 # 3) (اختیاری) داده‌ی نمونه برای تست
 docker compose exec api node src/db/seed.js
