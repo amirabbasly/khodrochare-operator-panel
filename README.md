@@ -155,7 +155,9 @@ API_PROXY_TARGET=http://localhost:4000 npm run dev --workspace frontend
 | `JWT_SECRET` | — (**الزامی در production**) | کلید امضای توکن |
 | `JWT_EXPIRES_IN` | `12h` | مدت اعتبار توکن |
 | `APP_TIMEZONE` | `Asia/Tehran` | مبنای «امروز» برای بارها و بستن روز |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / `admin12345` | مدیر اولیه هنگام اولین مهاجرت |
+| `PANEL_ADMIN_PHONE` | — | شماره مدیر اولیه برای ورود پیامکی؛ در دیتابیس موجود فقط شماره خالی مدیر اول را پر می‌کند |
+| `OPERATOR_OTP_HMAC_SECRET` | `JWT_SECRET` | راز هش‌کردن کدهای یک‌بارمصرف؛ در production مقدار تصادفی مستقل تنظیم کنید |
+| `OPERATOR_OTP_TTL_SECONDS` / `OPERATOR_OTP_COOLDOWN_SECONDS` | `120` / `60` | مدت اعتبار و فاصله درخواست کد ورود |
 | `AUTO_SEED` | `false` | ساخت خودکار داده‌ی نمونه |
 | `CORS_ORIGINS` | خالی (همه) | دامنه‌های مجاز با کاما |
 | `API_PROXY_TARGET` | `http://127.0.0.1:4000` | آدرس API برای پروکسی Next.js |

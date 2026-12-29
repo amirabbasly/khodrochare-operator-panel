@@ -16,6 +16,7 @@ const requestSchema = z.object({ phone }).strict();
 const verifySchema = z.object({ phone, code: z.string().regex(/^\d{6}$/) }).strict();
 const GENERIC_OTP_MESSAGE = 'اگر این شماره برای حساب فعال پنل ثبت شده باشد، کد ورود ارسال می‌شود.';
 const OTP_FAILED = 'کد ورود معتبر نیست یا زمان آن تمام شده است. دوباره کد بگیرید.';
+const OTP_SMS_TEMPLATE = 'کد تأیید شما برای ورود به اپلیکیشن خودروچاره:\n{code}\nلطفاً این کد را در اختیار دیگران قرار ندهید.';
 
 function digest(id, phoneNumber, code) {
   return createHmac('sha256', config.operatorOtp.hmacSecret)
@@ -68,7 +69,8 @@ router.post('/otp/request', asyncHandler(async (req, res) => {
   if (!challenge) return res.status(202).set('Cache-Control', 'no-store').json({ message: GENERIC_OTP_MESSAGE, retryAfterSeconds: config.operatorOtp.cooldownSeconds });
   try {
     const sender = require('../services/smsHttps').createHttpsSmsClient(config.loadSms.key, { baseUrl: config.loadSms.baseUrl, timeout: 10000 });
-    const delivery = await sender.send(config.loadSms.sender, phoneNumber, `کد ورود پنل خودرو چاره: ${challenge.code} — اعتبار ${Math.ceil(config.operatorOtp.ttlSeconds / 60)} دقیقه`);
+    const message = OTP_SMS_TEMPLATE.replace('{code}', challenge.code);
+    const delivery = await sender.send(config.loadSms.sender, phoneNumber, message);
     if (delivery?.resultCode !== 0 || !(Number(delivery.batchSmsId) > 0)) throw new Error('SMS provider rejected request');
     await db.query("UPDATE operator_login_otps SET status='SENT',sent_at=NOW() WHERE id=$1 AND status='SENDING'", [challenge.id]);
   } catch {
@@ -120,3 +122,4 @@ router.get('/me', authRequired, asyncHandler(async (req, res) => res.json({ user
 router.post('/logout', (_req, res) => res.json({ message: 'از حساب خارج شدید.' }));
 
 module.exports = router;
+module.exports.OTP_SMS_TEMPLATE = OTP_SMS_TEMPLATE;

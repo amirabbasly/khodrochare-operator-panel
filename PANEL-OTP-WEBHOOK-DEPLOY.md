@@ -32,6 +32,22 @@ An administrator creates an operator/admin record with a unique phone number in 
 
 Configure the SMS settings already used by this backend (`NIAZPARDAZ_API_KEY`, `NIAZPARDAZ_SENDER`, and `NIAZPARDAZ_BASE_URL`) before enabling OTP login.
 
+### First administrator setup
+
+1. In the operator-panel backend `.env`, set `PANEL_ADMIN_PHONE` to the manager's real mobile number in `09XXXXXXXXX` format. Optionally set `ADMIN_FIRST_NAME` and `ADMIN_LAST_NAME`.
+2. Restart the backend or run `npm run migrate` from the backend directory. On an empty database this creates the first active admin. On an existing database it fills the first admin's phone only when that phone is blank; it never replaces a number already assigned.
+3. Open `https://panel.khodrochare.ir`, enter that exact number and request the login code. For later managers/operators, an existing admin creates their account with a unique phone under Operators; each person then requests their own code.
+
+The SMS body now matches the customer app's OTP template. Register/use this exact body in the SMS provider's approved template if your sender requires provider-side template approval:
+
+```text
+کد تأیید شما برای ورود به اپلیکیشن خودروچاره:
+{code}
+لطفاً این کد را در اختیار دیگران قرار ندهید.
+```
+
+`{code}` is replaced by the one-time code. The panel code expires after two minutes by default, while the message intentionally stays identical to the app template.
+
 ## Webhook request
 
 The endpoint is proxied on the panel host:
