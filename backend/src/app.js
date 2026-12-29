@@ -60,6 +60,7 @@ function createApp() {
   });
 
   app.use('/api/auth', require('./routes/auth'));
+  app.use('/api/webhooks', require('./routes/webhooks'));
   app.use('/api/users', require('./routes/users'));
   app.use('/api/partners', require('./routes/partners'));
   app.use('/api/rescuers', require('./routes/rescuers'));

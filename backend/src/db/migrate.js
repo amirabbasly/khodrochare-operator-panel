@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const config = require('../config');
 const { getDb, closeDb, runSchema } = require('./index');
 const { backfillSearchText } = require('../services/searchIndex');
-const { BCRYPT_ROUNDS, hashPassword } = require('../services/passwords');
+const { hashPassword } = require('../services/passwords');
 
 /** اگر ستون وجود نداشت، آن را اضافه می‌کند (مهاجرت سازگار با نسخه‌های قبلی) */
 async function ensureColumn(db, table, column, definition) {
@@ -96,23 +96,34 @@ async function migrate({ quiet = false } = {}) {
 
   const userCount = Number(await db.scalar('SELECT COUNT(*)::int AS count FROM users'));
   let createdAdmin = false;
+  if (config.defaultAdmin.phone && !/^09\d{9}$/.test(config.defaultAdmin.phone)) {
+    throw new Error('PANEL_ADMIN_PHONE must be a mobile number in 09XXXXXXXXX format.');
+  }
+
 
   if (userCount === 0) {
-    const { username, password, firstName, lastName } = config.defaultAdmin;
+    const { firstName, lastName, phone } = config.defaultAdmin;
+    if (!phone) throw new Error('PANEL_ADMIN_PHONE is required to create the first OTP-enabled panel administrator.');
     await db.query(
-      `INSERT INTO users (first_name, last_name, username, password_hash, role, is_active)
-       VALUES ($1, $2, $3, $4, 'admin', TRUE)`,
-      [firstName, lastName, username, hashPassword(password)]
+      `INSERT INTO users (first_name, last_name, username, password_hash, phone, role, is_active)
+       VALUES ($1, $2, $3, $4, $5, 'admin', TRUE)`,
+      [firstName, lastName, `staff_${Date.now()}`, hashPassword(require('node:crypto').randomBytes(48).toString('base64url')), phone]
     );
     createdAdmin = true;
   }
 
+  if (config.defaultAdmin.phone) {
+    const existing = await db.one("SELECT id,phone FROM users WHERE role='admin' ORDER BY id LIMIT 1");
+    if (existing && !existing.phone) {
+      const conflict = await db.one('SELECT id FROM users WHERE phone=$1 AND id<>$2', [config.defaultAdmin.phone, existing.id]);
+      if (conflict) throw new Error('PANEL_ADMIN_PHONE already belongs to another panel user.');
+      await db.query('UPDATE users SET phone=$1,updated_at=NOW() WHERE id=$2', [config.defaultAdmin.phone, existing.id]);
+    }
+  }
+
   if (!quiet) {
     console.log('✅ مهاجرت پایگاه داده با موفقیت انجام شد.');
-    if (createdAdmin) {
-      console.log(`👤 حساب مدیر پیش‌فرض ساخته شد → نام کاربری: ${config.defaultAdmin.username}`);
-      console.log(`🔑 رمز عبور پیش‌فرض: ${config.defaultAdmin.password}  (حتماً تغییر دهید)`);
-    }
+    if (createdAdmin) console.log('OTP-enabled default administrator created.');
   }
 
   return { createdAdmin };

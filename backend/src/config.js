@@ -31,6 +31,16 @@ const config = {
     sender: (process.env.NIAZPARDAZ_SENDER || '10009611').trim(),
     baseUrl: (process.env.NIAZPARDAZ_BASE_URL || 'https://login.niazpardaz.ir/api/v2/RestWebApi').trim(),
   },
+  operatorOtp: {
+    hmacSecret: (process.env.OPERATOR_OTP_HMAC_SECRET || process.env.JWT_SECRET || DEFAULT_JWT_SECRET).trim(),
+    ttlSeconds: Number(process.env.OPERATOR_OTP_TTL_SECONDS || 120),
+    cooldownSeconds: Number(process.env.OPERATOR_OTP_COOLDOWN_SECONDS || 60),
+  },
+  panelWebhookKeys: Object.fromEntries((process.env.PANEL_WEBHOOK_KEYS || '').split(',').map((entry) => {
+    const splitAt = entry.indexOf(':');
+    if (splitAt < 1) return ['', ''];
+    return [entry.slice(0, splitAt).trim(), entry.slice(splitAt + 1).trim()];
+  }).filter(([source, key]) => /^[a-z0-9_-]{2,40}$/.test(source) && /^[A-Za-z0-9_-]{40,}$/.test(key))),
   superApp: {
     url: process.env.SUPERAPP_API_URL || 'https://api.khodrochare.ir',
     secret: process.env.OPERATOR_BRIDGE_SECRET || '',
@@ -69,17 +79,12 @@ const config = {
   autoSeed: process.env.AUTO_SEED === 'true' || process.env.DB_DRIVER === 'pgmem',
 
   defaultAdmin: {
-    username: process.env.ADMIN_USERNAME || 'admin',
-    password: process.env.ADMIN_PASSWORD || 'admin12345',
     firstName: process.env.ADMIN_FIRST_NAME || 'مدیر',
     lastName: process.env.ADMIN_LAST_NAME || 'سیستم',
+    phone: (process.env.PANEL_ADMIN_PHONE || '').trim(),
   },
 
   // حساب تله‌ی صفحه‌ی ورود: هر کسی با این مشخصات وارد شود، IP او مسدود می‌شود
-  decoy: {
-    username: process.env.DECOY_USERNAME || 'admin.support',
-    password: process.env.DECOY_PASSWORD || 'Admin@Support1404',
-  },
 
   // مسدودسازی خودکار IP بعد از چند تلاش ناموفق ورود
   autoBanAfterFailures: Number(process.env.AUTO_BAN_AFTER_FAILURES || 12),

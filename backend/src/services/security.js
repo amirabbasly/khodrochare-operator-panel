@@ -117,24 +117,11 @@ async function unbanIp(db, ip) {
 }
 
 /** آیا مشخصات ارسالی همان «حساب تله» است؟ */
-function isDecoyAttempt({ username, password }) {
-  const decoyUser = String(config.decoy.username || '').trim().toLowerCase();
-  const decoyPass = String(config.decoy.password || '');
-  const givenUser = String(username || '').trim().toLowerCase();
-  const givenPass = String(password || '');
-
-  if (!decoyUser && !decoyPass) return false;
-  if (decoyUser && givenUser === decoyUser) return true;
-  if (decoyPass && givenPass === decoyPass) return true;
-  return false;
-}
-
 module.exports = {
   normalizeIp,
   ensureBanTable,
   isBanned,
   banIp,
   unbanIp,
-  isDecoyAttempt,
   invalidateCache,
 };

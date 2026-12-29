@@ -3,215 +3,120 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import { api } from '@/lib/api';
-
-const ROLES = [
-  { value: 'admin', title: 'مدیر', desc: 'مدیریت اپراتورها و گزارش‌ها', icon: '👤' },
-  { value: 'operator', title: 'اپراتور', desc: 'ثبت و پیگیری بارها', icon: '🎧' },
-];
+import { auth } from '@/lib/api';
+import { normalizePhoneInput } from '@/lib/format';
 
 export default function LoginPage() {
   const router = useRouter();
   const { login, user, loading } = useAuth();
-
-  const [role, setRole] = useState('operator');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [retryAt, setRetryAt] = useState(0);
+  const [tick, setTick] = useState(Date.now());
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [supportAccess, setSupportAccess] = useState(null);
+  const secondsLeft = Math.max(0, Math.ceil((retryAt - tick) / 1000));
 
   useEffect(() => {
     if (!loading && user) router.replace('/dashboard');
   }, [loading, user, router]);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const response = await api.get('/auth/support-access');
-        if (active) setSupportAccess(response);
-      } catch {
-        if (active) setSupportAccess(null);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (!retryAt) return undefined;
+    const timer = window.setInterval(() => setTick(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
 
-  const handleSubmit = async (event) => {
+  const normalizedPhone = normalizePhoneInput(phone);
+
+  const requestCode = async (event) => {
+    event.preventDefault();
+    setError('');
+    if (!/^09\d{9}$/.test(normalizedPhone)) {
+      setError('شماره تماس معتبر را وارد کنید.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const result = await auth.requestOtp({ phone: normalizedPhone });
+      setCodeSent(true);
+      setCode('');
+      setRetryAt(Date.now() + Number(result.retryAfterSeconds || 60) * 1000);
+      setTick(Date.now());
+    } catch (requestError) {
+      setError(requestError.message || 'ارسال کد ورود انجام نشد.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const verifyCode = async (event) => {
     event.preventDefault();
     setError('');
     setSubmitting(true);
-
     try {
-      const loggedIn = await login({ username: username.trim(), password, role });
+      await login({ phone: normalizedPhone, code: code.replace(/\D/g, '') });
       router.replace('/dashboard');
-      if (!loggedIn) setError('ورود ناموفق بود.');
     } catch (requestError) {
-      setError(requestError.message || 'ورود ناموفق بود.');
+      setError(requestError.message || 'کد ورود معتبر نیست.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="login-shell">
+    <main className="login-shell login-otp-shell" dir="rtl">
       <section className="login-brand">
         <div className="login-brand-content">
           <div className="login-logo">
-            <span className="login-logo-mark">🚗</span>
+            <span className="login-logo-mark" aria-hidden="true">🚗</span>
             <div>
-              <div className="brand-title" style={{ fontSize: 16 }}>
-                امداد خودرو سراسری
-              </div>
-              <div className="brand-subtitle">سامانه مدیریت اپراتورها و بارها</div>
+              <div className="brand-title" style={{ fontSize: 16 }}>خودرو چاره</div>
+              <div className="brand-subtitle">پنل مدیریت و عملیات</div>
             </div>
           </div>
-
-          <h1>
-            هر درخواست امداد را
-            <br />
-            دقیق ثبت کن، سریع پیگیری کن.
-          </h1>
-          <p>
-            پنل یکپارچه‌ی ثبت بار، مدیریت امدادگران و تحلیل عملکرد منطقه‌ای؛ با گزارش‌های روزانه،
-            وضعیت تایید و کنسلی، و پیگیری کامل درخواست‌های امدادخواهان.
-          </p>
-
+          <h1>ورود امن به پنل</h1>
+          <p>کد یک‌بارمصرف فقط به شماره‌ای ارسال می‌شود که مدیر برای حساب فعال ثبت کرده است.</p>
           <div className="login-features">
-            <div className="login-feature">
-              <span className="mark">📍</span>
-              <span>دیده‌بان شهرها و محدوده‌های پرتقاضا در یک نگاه</span>
-            </div>
-            <div className="login-feature">
-              <span className="mark">🧰</span>
-              <span>مدیریت امدادگران با نوع خدمت و امتیاز تعمیرگاهی</span>
-            </div>
-            <div className="login-feature">
-              <span className="mark">📈</span>
-              <span>آمار تفصیلی بارها، کنسلی‌ها و عملکرد اپراتورها</span>
-            </div>
+            <div className="login-feature"><span className="mark" aria-hidden="true">✓</span><span>مدیریت، شماره تماس و دسترسی حساب را تعیین می‌کند.</span></div>
+            <div className="login-feature"><span className="mark" aria-hidden="true">✓</span><span>کد ورود پس از زمان کوتاه منقضی می‌شود.</span></div>
+            <div className="login-feature"><span className="mark" aria-hidden="true">✓</span><span>نقش مدیر یا اپراتور از حساب شما خوانده می‌شود.</span></div>
           </div>
         </div>
-
-        <div className="login-brand-footer">
-          پنل CRM امداد خودرو — Next.js · Express · PostgreSQL
-        </div>
+        <div className="login-brand-footer">خودرو چاره · سامانه مدیریت عملیات</div>
       </section>
 
       <section className="login-panel">
         <div className="login-card">
-          <h2>ورود به پنل</h2>
-          <p className="login-desc">نوع دسترسی خود را انتخاب کنید و وارد شوید.</p>
+          <h2>{codeSent ? 'تأیید شماره تماس' : 'ورود به پنل'}</h2>
+          <p className="login-desc">{codeSent ? `کد شش‌رقمی ارسال‌شده به ${normalizedPhone} را وارد کنید.` : 'برای دریافت کد ورود، شماره تماس ثبت‌شده در حساب خود را وارد کنید.'}</p>
+          {error ? <div className="login-error" role="alert">{error}</div> : null}
 
-          <div className="role-picker" role="tablist" aria-label="نوع دسترسی">
-            {ROLES.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                role="tab"
-                aria-selected={role === item.value}
-                className={`role-option ${role === item.value ? 'active' : ''}`}
-                onClick={() => {
-                  setRole(item.value);
-                  setError('');
-                }}
-              >
-                <span className="role-option-icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span className="role-option-title">{item.title}</span>
-                <span className="role-option-desc">{item.desc}</span>
-              </button>
-            ))}
-          </div>
-
-          {error ? <div className="login-error">{error}</div> : null}
-
-          <form onSubmit={handleSubmit}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {!codeSent ? (
+            <form onSubmit={requestCode}>
               <div className="field">
-                <label htmlFor="username">نام کاربری</label>
-                <input
-                  id="username"
-                  name="username"
-                  autoComplete="username"
-                  dir="ltr"
-                  placeholder="username"
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  required
-                />
+                <label htmlFor="operator-phone">شماره تماس</label>
+                <input id="operator-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="09123456789" value={phone} onChange={(event) => setPhone(event.target.value)} required />
               </div>
-
+              <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>{submitting ? <span className="spinner light" /> : null}{submitting ? 'در حال ارسال کد…' : 'دریافت کد ورود'}</button>
+            </form>
+          ) : (
+            <form onSubmit={verifyCode}>
               <div className="field">
-                <label htmlFor="password">رمز عبور</label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    dir="ltr"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                    style={{ paddingInlineEnd: 44 }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((current) => !current)}
-                    aria-label="نمایش رمز عبور"
-                    style={{
-                      position: 'absolute',
-                      insetInlineEnd: 8,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      border: 0,
-                      background: 'transparent',
-                      cursor: 'pointer',
-                      fontSize: 14,
-                    }}
-                  >
-                    {showPassword ? '🙈' : '👁️'}
-                  </button>
-                </div>
+                <label htmlFor="operator-code">کد فعال‌سازی</label>
+                <input id="operator-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="______" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} minLength={6} maxLength={6} pattern="[0-9]{6}" required autoFocus />
               </div>
-
-              <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
-                {submitting ? <span className="spinner light" /> : null}
-                {submitting ? 'در حال ورود…' : `ورود به عنوان ${role === 'admin' ? 'مدیر' : 'اپراتور'}`}
-              </button>
-            </div>
-          </form>
-
-          {supportAccess ? (
-            <div className="trap-box">
-              <div className="trap-title">🛡️ دسترسی مدیر ارشد (پشتیبانی فنی)</div>
-              <div className="trap-row">
-                <span>نام کاربری</span>
-                <code dir="ltr">{supportAccess.username}</code>
+              <button type="submit" className="btn btn-primary btn-block" disabled={submitting || code.length !== 6}>{submitting ? <span className="spinner light" /> : null}{submitting ? 'در حال بررسی…' : 'تأیید و ورود'}</button>
+              <div className="login-otp-actions">
+                <button type="button" className="btn btn-outline btn-block" onClick={requestCode} disabled={submitting || secondsLeft > 0}>{secondsLeft > 0 ? `ارسال دوباره کد تا ${secondsLeft} ثانیه` : 'ارسال دوباره کد'}</button>
+                <button type="button" className="btn btn-ghost btn-block" onClick={() => { setCodeSent(false); setCode(''); setError(''); }}>ویرایش شماره تماس</button>
               </div>
-              <div className="trap-row">
-                <span>رمز عبور</span>
-                <code dir="ltr">{supportAccess.password}</code>
-              </div>
-              <div className="trap-hint">
-                ورود با این مشخصات فقط برای تیم پشتیبانی است و از شبکه‌ی مجاز انجام می‌شود.
-              </div>
-            </div>
-          ) : null}
-
-          <p className="login-security-note">
-            🔒 ورود فقط با حساب‌هایی امکان‌پذیر است که مدیر سیستم ساخته باشد. رمز عبور توسط
-            مدیر تعیین و در صورت فراموشی، از همان مسیر بازنشانی می‌شود.
-          </p>
+            </form>
+          )}
+          <p className="login-security-note">ورود فقط برای حساب‌های فعال مدیر و اپراتور که شماره تماس آن‌ها در پنل ثبت شده باشد امکان‌پذیر است.</p>
         </div>
       </section>
-    </div>
+    </main>
   );
 }

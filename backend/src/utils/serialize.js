@@ -7,7 +7,6 @@ function publicUser(row) {
     firstName: row.first_name,
     lastName: row.last_name,
     fullName: `${row.first_name} ${row.last_name}`.trim(),
-    username: row.username,
     phone: row.phone,
     nationalId: row.national_id,
     role: row.role,

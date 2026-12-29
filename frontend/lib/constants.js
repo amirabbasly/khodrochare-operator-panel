@@ -79,6 +79,13 @@ export const NAV_ITEMS = [
     roles: ['admin', 'operator'],
   },
   {
+    href: '/webhooks',
+    label: 'Webhook inbox',
+    icon: '\u2199',
+    description: 'Incoming events from connected systems',
+    roles: ['admin'],
+  },
+  {
     href: '/security',
     label: 'امنیت و IPهای مسدود',
     icon: '🛡️',

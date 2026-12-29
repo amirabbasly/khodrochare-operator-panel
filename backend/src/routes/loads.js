@@ -40,11 +40,11 @@ const LOAD_SELECT = `
   l.zone_id, z.name AS zone_name, l.city_id, c.name AS city_name,
   l.origin_latitude, l.origin_longitude,
   l.status, l.cancel_reason, l.follow_up, l.created_by,
-  u.username AS created_by_username,
+  CONCAT(u.first_name, ' ', u.last_name) AS created_by_username,
   l.amount_received, l.load_type, l.garage_dispatched,
   l.commission_rate, l.commission_amount,
   l.is_paid, l.paid_at, l.paid_amount, l.paid_by,
-  pu.username AS paid_by_username,
+  CONCAT(pu.first_name, ' ', pu.last_name) AS paid_by_username,
   l.created_at, l.updated_at,
   CASE WHEN dc.day IS NULL THEN FALSE ELSE TRUE END AS day_closed
 `;

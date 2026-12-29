@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import ChangePasswordModal from '@/components/ChangePasswordModal';
 import { NAV_ITEMS } from '@/lib/constants';
 import { faDateWithWeekday, initials, todayISO } from '@/lib/format';
 
@@ -19,7 +18,6 @@ export default function PanelShell({ children }) {
   function toggle(){if(mobile){setMenuOpen(value=>!value);return;}setCollapsed(value=>{try{localStorage.setItem('kcrm.sidebar-collapsed',String(!value));}catch{}return !value;});}
   function closeMenu(){if(mobile){setMenuOpen(false);trigger.current?.focus();}else if(!collapsed)toggle();}
   useEffect(()=>{if(!mobile||!menuOpen)return;const previous=document.body.style.overflow;document.body.style.overflow='hidden';const focusables=()=>Array.from(drawer.current?.querySelectorAll('a[href],button:not(:disabled)')||[]);focusables()[0]?.focus();const key=e=>{if(e.key==='Escape'){setMenuOpen(false);trigger.current?.focus();}if(e.key==='Tab'){const nodes=focusables(),first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',key);return()=>{document.body.style.overflow=previous;document.removeEventListener('keydown',key);};},[mobile,menuOpen]);
-  const [passwordOpen, setPasswordOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login');
@@ -92,20 +90,6 @@ export default function PanelShell({ children }) {
               </div>
             </div>
           </div>
-          {user.role === 'admin' ? (
-            <button
-              type="button"
-              className="sidebar-logout"
-              onClick={() => setPasswordOpen(true)}
-              style={{ marginBottom: 8 }}
-            >
-              🔑 تغییر رمز عبور
-            </button>
-          ) : (
-            <div className="sidebar-hint" style={{ marginBottom: 8 }}>
-              🔒 رمز عبور و اطلاعات حساب فقط توسط مدیر تغییر می‌کند
-            </div>
-          )}
           <button type="button" className="sidebar-logout" onClick={logout}>
             خروج از حساب
           </button>
@@ -149,9 +133,7 @@ export default function PanelShell({ children }) {
         <main className="content">{children}</main>
       </div>
 
-      {user.role === 'admin' ? (
-        <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
-      ) : null}
+
     </div>
   );
 }

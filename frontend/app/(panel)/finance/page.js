@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
 import {api} from '@/lib/api';
 import {Card,Loader,Badge,EmptyState} from '@/components/ui';
+import AmountInput from '@/components/AmountInput';
 import {formatAmount} from '@/lib/money';
 import {faDate} from '@/lib/format';
 import './finance.css';
@@ -28,14 +29,14 @@ export default function FinancePage(){
  useEffect(()=>{const timer=setInterval(async()=>{try{const latest=await api.get('/finance/payment-links');setItems(latest.items||[]);}catch{}},20000);return()=>clearInterval(timer);},[]);
  useEffect(()=>{const tick=()=>setNow(Date.now());tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer);},[]);
  const filtered=useMemo(()=>items.filter(item=>statusFilter==='ALL'||item.status===statusFilter),[items,statusFilter]);
- async function create(e){e.preventDefault();setBusy(true);setError('');setNotice('');try{const result=await api.post('/finance/payment-links',{...form,amountToman:Number(form.amountToman),durationMinutes:Number(form.durationMinutes)});setNotice(result.notice||'لینک درگاه ساخته و پیامک ارسال شد.');setForm({driverId:'',amountToman:'',note:'',durationMinutes:'30'});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function create(e){e.preventDefault();const amountToman=Number(form.amountToman);if(!Number.isSafeInteger(amountToman)||amountToman<10000||amountToman>100000000){setError('مبلغ باید بین ۱۰٬۰۰۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تومان باشد.');return;}setBusy(true);setError('');setNotice('');try{const result=await api.post('/finance/payment-links',{...form,amountToman,durationMinutes:Number(form.durationMinutes)});setNotice(result.notice||'لینک درگاه ساخته و پیامک ارسال شد.');setForm({driverId:'',amountToman:'',note:'',durationMinutes:'30'});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  const count=state=>items.filter(item=>item.status===state).length;
  return <div className="finance-page" dir="rtl"><div className="page-heading"><div><h1>مالی</h1><p>ساخت لینک دریافت وجه برای امدادگر و پیگیری وضعیت پرداخت و پیامک</p></div><button className="btn btn-outline" onClick={load} disabled={loading}>به‌روزرسانی</button></div>
  {error&&<p className="banner danger" role="alert">{error}</p>}{notice&&<p className="banner info" role="status">{notice}</p>}
  <div className="finance-stats"><Card title="همه لینک‌ها"><strong>{items.length.toLocaleString('fa-IR')}</strong></Card><Card title="در انتظار پرداخت"><strong>{count('PENDING').toLocaleString('fa-IR')}</strong></Card><Card title="پرداخت‌شده"><strong>{count('PAID').toLocaleString('fa-IR')}</strong></Card><Card title="منقضی یا ناموفق"><strong>{(count('EXPIRED')+count('FAILED')).toLocaleString('fa-IR')}</strong></Card></div>
  <Card title="ساخت لینک پرداخت" hint="مبلغ به تومان است. لینک درگاه واقعی زرین‌پال ساخته و همراه پیام تشکر برای امدادگر پیامک می‌شود."><form className="finance-form" onSubmit={create}>
  <label>امدادگر<select style={inputStyle} required value={form.driverId} onChange={e=>setForm({...form,driverId:e.target.value})}><option value="">انتخاب امدادگر…</option>{drivers.map(row=><option key={row.id} value={row.id}>{row.fullName} · {row.phone||'بدون شماره'} · {row.isActive?'فعال':'غیرفعال'} · {driverStatus[row.verificationStatus]||row.verificationStatus||'وضعیت نامشخص'}</option>)}</select></label>
- <label>مبلغ (تومان)<input style={inputStyle} inputMode="numeric" required min="10000" max="100000000" type="number" value={form.amountToman} onChange={e=>setForm({...form,amountToman:e.target.value})} placeholder="مثلاً ۵۰۰۰۰۰"/></label>
+ <label>مبلغ (تومان)<AmountInput ariaLabel="مبلغ پرداخت (تومان)" placeholder="مثلاً ۵۰۰٬۰۰۰" value={form.amountToman} onChange={amount=>setForm({...form,amountToman:amount?String(amount):''})}/></label>
  <label>شرح پرداخت<input style={inputStyle} required maxLength={160} value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="مثلاً تسویه هزینه قطعه"/></label>
  <label>اعتبار لینک<select style={inputStyle} value={form.durationMinutes} onChange={e=>setForm({...form,durationMinutes:e.target.value})}>{[30,60,180,360,720,1440].map(n=><option key={n} value={n}>{n<60?`${n} دقیقه`:n%60?`${Math.floor(n/60)} ساعت`:n===1440?'۱ روز':`${n/60} ساعت`}</option>)}</select><small>کمترین زمان مجاز درگاه: ۳۰ دقیقه</small></label>
  <button className="btn btn-primary" disabled={busy||!drivers.length}>{busy?'در حال ساخت و ارسال…':'ساخت لینک و ارسال پیامک'}</button>{!drivers.length&&<small>امدادگر متصل به حساب اپلیکیشن یافت نشد.</small>}

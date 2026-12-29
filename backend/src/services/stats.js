@@ -380,7 +380,7 @@ async function rescuersByWorkType(db, from, to) {
 
 async function operatorPerformance(db, from, to) {
   const [operatorRows, loadRows] = await Promise.all([
-    db.many('SELECT id, first_name, last_name, username, is_active FROM users WHERE role = $1', [
+    db.many('SELECT id, first_name, last_name, phone, is_active FROM users WHERE role = $1', [
       'operator',
     ]),
     db.many(
@@ -409,7 +409,7 @@ async function operatorPerformance(db, from, to) {
       return {
         id: operator.id,
         fullName: `${operator.first_name} ${operator.last_name}`.trim(),
-        username: operator.username,
+        phone: operator.phone,
         isActive: Boolean(operator.is_active),
         total,
         confirmed: num(stats.confirmed),

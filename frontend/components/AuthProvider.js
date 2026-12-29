@@ -49,8 +49,8 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('kcrm:unauthorized', handleUnauthorized);
   }, [router]);
 
-  const login = useCallback(async ({ username, password, role }) => {
-    const response = await auth.login({ username, password, role });
+  const login = useCallback(async ({ phone, code }) => {
+    const response = await auth.verifyOtp({ phone, code });
     saveSession({ token: response.token, user: response.user });
     setUser(response.user);
     return response.user;
