@@ -117,6 +117,7 @@ export async function downloadExport(path, params, filename) {
 }
 
 export const auth = {
+  login: (payload) => request('/auth/login', { method: 'POST', body: payload }),
   requestOtp: (payload) => request('/auth/otp/request', { method: 'POST', body: payload }),
   verifyOtp: (payload) => request('/auth/otp/verify', { method: 'POST', body: payload }),
   me: () => request('/auth/me'),
