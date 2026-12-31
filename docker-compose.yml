@@ -4,14 +4,14 @@ services:
     container_name: khodrochare-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${DB_NAME:-khodrochare_crm}
-      POSTGRES_USER: ${DB_USER:-khodrochare}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-khodrochare}
+      POSTGRES_DB: ${DB_NAME:-khodrochare_panel}
+      POSTGRES_USER: ${DB_USER:-khodro_panel}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD را در فایل .env تنظیم کنید}
       TZ: Asia/Tehran
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-khodrochare} -d ${DB_NAME:-khodrochare_crm}']
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-khodro_panel} -d ${DB_NAME:-khodrochare_panel}']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -30,11 +30,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: postgres://${DB_USER:-khodrochare}:${DB_PASSWORD:-khodrochare}@db:5432/${DB_NAME:-khodrochare_crm}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-khodrochare_panel}
+      DB_USER: ${DB_USER:-khodro_panel}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD را در فایل .env تنظیم کنید}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET را در فایل .env تعریف کنید}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Tehran}
-      PANEL_ADMIN_PHONE: ${PANEL_ADMIN_PHONE:-}
+      PANEL_ADMIN_PHONE: ${PANEL_ADMIN_PHONE:?PANEL_ADMIN_PHONE را در فایل .env تنظیم کنید}
       ADMIN_FIRST_NAME: ${ADMIN_FIRST_NAME:-مدیر}
       ADMIN_LAST_NAME: ${ADMIN_LAST_NAME:-سیستم}
       OPERATOR_OTP_HMAC_SECRET: ${OPERATOR_OTP_HMAC_SECRET:-}
@@ -50,6 +54,12 @@ services:
       NIAZPARDAZ_API_KEY: ${NIAZPARDAZ_API_KEY:-}
       NIAZPARDAZ_SENDER: ${NIAZPARDAZ_SENDER:-10009611}
       NIAZPARDAZ_BASE_URL: ${NIAZPARDAZ_BASE_URL:-https://login.niazpardaz.ir/api/v2/RestWebApi}
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
     ports:
       - '127.0.0.1:${API_PORT:-4100}:4000'
     networks:
@@ -64,13 +74,14 @@ services:
     container_name: khodrochare-web
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
     ports:
-      - '${WEB_PORT:-3000}:3000'
+      - '127.0.0.1:${WEB_PORT:-3200}:3000'
     networks:
       - khodrochare
 

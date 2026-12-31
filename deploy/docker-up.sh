@@ -34,6 +34,10 @@ done
 
 API_PORT="${API_PORT:-4100}"
 WEB_PORT="${WEB_PORT:-3100}"
+if [[ ! "$API_PORT" =~ ^[0-9]+$ || ! "$WEB_PORT" =~ ^[0-9]+$ ]]; then
+  echo "خطا: API_PORT و WEB_PORT باید فقط شماره پورت باشند (مثلاً 4100 و 3200)، نه آدرس IP." >&2
+  exit 1
+fi
 if [[ "$API_PORT" == "4000" ]]; then
   echo "خطا: پورت ۴۰۰۰ متعلق به بک‌اند اصلی است؛ برای پنل API_PORT=4100 بگذارید." >&2
   exit 1

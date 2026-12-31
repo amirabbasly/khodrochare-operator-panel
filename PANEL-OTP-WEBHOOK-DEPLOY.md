@@ -34,8 +34,8 @@ Configure the SMS settings already used by this backend (`NIAZPARDAZ_API_KEY`, `
 
 ### First administrator setup
 
-1. In the operator-panel backend `.env`, set `PANEL_ADMIN_PHONE` to the manager's real mobile number in `09XXXXXXXXX` format. Optionally set `ADMIN_FIRST_NAME` and `ADMIN_LAST_NAME`.
-2. Restart the backend or run `npm run migrate` from the backend directory. On an empty database this creates the first active admin. On an existing database it fills the first admin's phone only when that phone is blank; it never replaces a number already assigned.
+1. In the project-root `.env`, set `PANEL_ADMIN_PHONE` to the manager's real mobile number in `09XXXXXXXXX` format. Also set the actual `DB_USER`, `DB_NAME`, and `DB_PASSWORD` for the existing panel database.
+2. Run `docker compose up -d --build`. The API runs migrations on startup. It creates an admin on an empty database, fills an unassigned admin phone, or promotes the active account already using the configured phone. An inactive account with that phone is left unchanged and reported as an error.
 3. Open `https://panel.khodrochare.ir`, enter that exact number and request the login code. For later managers/operators, an existing admin creates their account with a unique phone under Operators; each person then requests their own code.
 
 The SMS body now matches the customer app's OTP template. Register/use this exact body in the SMS provider's approved template if your sender requires provider-side template approval:

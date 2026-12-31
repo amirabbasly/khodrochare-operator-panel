@@ -396,18 +396,13 @@ systemctl status postgresql --no-pager
 
 ```bash
 cd /var/www/khodrochare-panel
-cp .env.example .env && nano .env      # JWT_SECRET، DB_PASSWORD، PANEL_ADMIN_PHONE و تنظیم پیامک
-
-# پورت‌های میزبان را عوض کنید تا با اپ‌های موجود تداخل نکند
-cat > .env.docker <<'EOF'
-API_PORT=4100
-WEB_PORT=3100
-EOF
-
-bash deploy/docker-up.sh --pull
+cp .env.example .env && chmod 600 .env && nano .env
+# در همین .env مقدارهای واقعی DB_PASSWORD، JWT_SECRET، PANEL_ADMIN_PHONE و کلید پیامک را تنظیم کنید.
+# پورت‌های این سرور: API_PORT=4100 و WEB_PORT=3200
+docker compose up -d --build
 ```
 
-فایل `.env` منبع تنظیمات و رازهاست؛ `.env.docker` فقط پورت‌های میزبان را تعیین می‌کند. دستور Compose را با `--env-file .env.docker` اجرا نکنید، چون در آن حالت Compose مقادیر JWT، دیتابیس و مدیر را از `.env` نمی‌خواند. اسکریپت بالا سرویس‌ها را build و بالا می‌آورد، سلامت API و وب را بررسی می‌کند و migration را داخل API اجرا می‌کند. Nginx باید به پورت‌های وب/API تعریف‌شده در این فایل‌ها اشاره کند.
+Compose خودکار `.env` ریشه پروژه را می‌خواند. از `--env-file .env.docker` استفاده نکنید. API هنگام بالا آمدن migration را اجرا می‌کند؛ حساب مدیر را با `PANEL_ADMIN_PHONE` می‌سازد یا اگر شماره از قبل روی حساب فعال پنل باشد همان حساب را مدیر می‌کند. سرویس وب تا سالم‌شدن API صبر می‌کند. Volume دیتابیس حفظ می‌شود.
 توجه: دیتابیس این compose داخل کانتینر است؛ اگر می‌خواهید از PostgreSQL سرور استفاده کند،
 در `docker-compose.yml` سرویس `db` را حذف و `DATABASE_URL` را به `127.0.0.1` اشاره دهید
 (در Docker باید `host.docker.internal` یا IP سرور باشد).
