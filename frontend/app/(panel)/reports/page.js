@@ -570,7 +570,7 @@ export default function ReportsPage() {
                         <tr key={operator.id}>
                           <td className="strong">{operator.fullName}</td>
                           <td dir="ltr" className="text-xs">
-                            {operator.username}
+                            {operator.phone || '—'}
                           </td>
                           <td>
                             <span className={`badge ${operator.isActive ? 'badge-success' : 'badge-neutral'}`}>

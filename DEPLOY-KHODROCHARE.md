@@ -396,19 +396,13 @@ systemctl status postgresql --no-pager
 
 ```bash
 cd /var/www/khodrochare-panel
-cp .env.example .env && nano .env      # JWT_SECRET، ADMIN_PASSWORD، CORS_ORIGINS
-
-# پورت‌های میزبان را عوض کنید تا با اپ‌های موجود تداخل نکند
-cat > .env.docker <<'EOF'
-WEB_PORT=3100
-API_PORT=4100
-EOF
-
-docker compose --env-file .env up -d --build
-docker compose ps
+cp .env.example .env && chmod 600 .env && nano .env
+# در فایل .env.docker مقدارهای واقعی DB_PASSWORD، JWT_SECRET، ADMIN_USERNAME، ADMIN_PASSWORD و کلید پیامک را تنظیم کنید.
+# پورت‌های این سرور: API_PORT=4100 و WEB_PORT=3200
+docker compose up -d --build
 ```
 
-در این حالت Nginx همان بالا دست نمی‌خورد (همان upstream روی 3100/4100).
+برای استقرار پنل از `docker compose --env-file .env.docker up -d --build` استفاده کنید. API هنگام بالا آمدن migration را اجرا می‌کند و اگر دیتابیس خالی باشد حساب مدیر را با `ADMIN_USERNAME` و `ADMIN_PASSWORD` می‌سازد. حساب‌های موجود دست‌نخورده می‌مانند. سرویس وب تا سالم‌شدن API صبر می‌کند و Volume دیتابیس حفظ می‌شود.
 توجه: دیتابیس این compose داخل کانتینر است؛ اگر می‌خواهید از PostgreSQL سرور استفاده کند،
 در `docker-compose.yml` سرویس `db` را حذف و `DATABASE_URL` را به `127.0.0.1` اشاره دهید
 (در Docker باید `host.docker.internal` یا IP سرور باشد).

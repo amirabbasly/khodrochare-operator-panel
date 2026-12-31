@@ -31,7 +31,7 @@ test.after(async () => {
 
 const validPayload = () => ({
   vehicleName: 'پژو ۲۰۶',
-  customerPhone: '09121234567',
+  confirmExistingCustomer: true, customerPhone: '09121234567',
   carProblem: 'روشن نشدن خودرو',
   customerName: 'محمود تستی',
   rescuerId,
@@ -54,6 +54,7 @@ test('ثبت بار جدید با اطلاعات معتبر', async () => {
   assert.equal(response.body.item.zoneName, 'مرکز مازندران');
   assert.ok(response.body.item.rescuerName);
   assert.equal(response.body.item.status, 'pending');
+  assert.equal(typeof response.body.item.rescuerPhone, 'string');
   assert.equal(response.body.item.loadDate, todayStr());
 });
 
@@ -61,7 +62,7 @@ test('شماره تماس نامعتبر رد می‌شود', async () => {
   const response = await request(app)
     .post('/api/loads')
     .set('Authorization', `Bearer ${operatorToken}`)
-    .send({ ...validPayload(), customerPhone: '12345' });
+    .send({ ...validPayload(), confirmExistingCustomer: true, customerPhone: '12345' });
 
   assert.equal(response.status, 400);
   assert.equal(response.body.error.code, 'VALIDATION_ERROR');
@@ -257,6 +258,40 @@ test('ثبت بار با شهر و محدوده‌ی تایپ‌شده توسط 
   assert.equal(response.status, 201);
   assert.equal(response.body.item.cityName, 'شهر تایپی تست');
   assert.equal(response.body.item.zoneName, 'محدوده‌ی تایپی تست');
+});
+
+test('محدوده‌ی تایپ‌شده برای یک شهر تکراری در ثبت و ویرایش حفظ می‌شود', async () => {
+  const first = await request(app)
+    .post('/api/loads')
+    .set('Authorization', `Bearer ${operatorToken}`)
+    .send({
+      ...validPayload(),
+      cityId: null,
+      cityName: 'تهران',
+      zoneName: 'محدوده‌ی اول تهران تست',
+    });
+  assert.equal(first.status, 201);
+  assert.equal(first.body.item.zoneName, 'محدوده‌ی اول تهران تست');
+
+  const second = await request(app)
+    .post('/api/loads')
+    .set('Authorization', `Bearer ${operatorToken}`)
+    .send({
+      ...validPayload(),
+      cityId: null,
+      cityName: 'تهران',
+      zoneName: 'محدوده‌ی دوم تهران تست',
+    });
+  assert.equal(second.status, 201);
+  assert.equal(second.body.item.zoneName, 'محدوده‌ی دوم تهران تست');
+
+  const updated = await request(app)
+    .patch(`/api/loads/${first.body.item.id}`)
+    .set('Authorization', `Bearer ${operatorToken}`)
+    .send({ cityName: 'تهران', zoneName: 'محدوده‌ی ویرایش‌شده تهران تست' });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.item.cityName, 'تهران');
+  assert.equal(updated.body.item.zoneName, 'محدوده‌ی ویرایش‌شده تهران تست');
 });
 
 test('فیلتر پیگیری انجام‌شده/نشده و شمارش هر دو حالت', async () => {

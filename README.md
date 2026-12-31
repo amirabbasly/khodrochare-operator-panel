@@ -83,7 +83,7 @@ cp .env.example .env
 nano .env                     # JWT_SECRET و رمزها را تغییر دهید
 
 # 2) ساخت و اجرا
-docker compose up -d --build
+bash deploy/docker-up.sh
 
 # 3) (اختیاری) داده‌ی نمونه برای تست
 docker compose exec api node src/db/seed.js
@@ -155,7 +155,8 @@ API_PROXY_TARGET=http://localhost:4000 npm run dev --workspace frontend
 | `JWT_SECRET` | — (**الزامی در production**) | کلید امضای توکن |
 | `JWT_EXPIRES_IN` | `12h` | مدت اعتبار توکن |
 | `APP_TIMEZONE` | `Asia/Tehran` | مبنای «امروز» برای بارها و بستن روز |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / `admin12345` | مدیر اولیه هنگام اولین مهاجرت |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / تنظیم توسط مدیر | اعتبار اولیه مدیر، فقط هنگام ساخت حساب روی دیتابیس خالی |
+| `PANEL_WEBHOOK_KEYS` | — | کلیدهای محرمانهٔ سامانه‌های مجاز برای Webhook Inbox |
 | `AUTO_SEED` | `false` | ساخت خودکار داده‌ی نمونه |
 | `CORS_ORIGINS` | خالی (همه) | دامنه‌های مجاز با کاما |
 | `API_PROXY_TARGET` | `http://127.0.0.1:4000` | آدرس API برای پروکسی Next.js |

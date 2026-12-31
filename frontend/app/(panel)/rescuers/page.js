@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { WORK_TYPES, WORK_TYPE_MAP } from '@/lib/constants';
 import { faDate, faDateShort, faNumber, initials } from '@/lib/format';
 import { formatAmount } from '@/lib/money';
+import LinkedDriverAccount from '@/components/LinkedDriverAccount';
 import RescuerFormModal from '@/components/RescuerFormModal';
 import {
   Badge,
@@ -20,7 +21,7 @@ import {
   StatCard,
 } from '@/components/ui';
 
-export default function RescuersPage() {
+function PanelRescuers() {
   const { isAdmin } = useAuth();
   const toast = useToast();
 
@@ -127,6 +128,8 @@ export default function RescuersPage() {
     }
   };
 
+  const [review,setReview]=useState(null);
+  async function synchronize(){setBusy(true);try{const value=await api.post('/rescuers/merge-duplicates',{});toast.success(`${value.message} ادغام: ${value.merged}، جدید: ${value.created}، متصل: ${value.linked}`);await load();}catch(e){toast.error(e.message);}finally{setBusy(false);}}
   const summary = data?.summary;
 
   return (
@@ -135,10 +138,10 @@ export default function RescuersPage() {
         <div>
           <h1 className="page-title">امدادگران</h1>
           <p className="page-description">
-            اطلاعات خودرو، محدوده‌ی فعالیت و نوع خدمت امدادگران — جست‌وجو با نام، شهر یا پلاک
+            اطلاعات خودرو و محدودهٔ فعالیت امدادگران — جست‌وجو با نام، محدوده یا پلاک
           </p>
         </div>
-        <div className="page-actions">
+        <div className="page-actions">{isAdmin&&<button className="btn btn-outline" disabled={busy} onClick={synchronize}>یکپارچه‌سازی و حذف تکراری‌ها</button>}
           <button
             type="button"
             className="btn btn-primary"
@@ -171,12 +174,13 @@ export default function RescuersPage() {
         />
       </div>
 
+      {data?.appStatusStale&&<p role="status">ارتباط با اپلیکیشن برقرار نیست؛ وضعیت احراز بر اساس آخرین همگام‌سازی نمایش داده می‌شود.</p>}
       <Card bodyClassName="tight">
         <div className="toolbar">
           <SearchInput
             value={searchInput}
             onChange={setSearchInput}
-            placeholder="جست‌وجو: نام امدادگر، شهر، محدوده، پلاک، خودرو…"
+            placeholder="جست‌وجو: نام امدادگر، محدوده، پلاک یا خودرو…"
           />
 
           <select
@@ -241,11 +245,11 @@ export default function RescuersPage() {
               <table className="data">
                 <thead>
                   <tr>
-                    <th>امدادگر</th>
+                    <th>حساب اپلیکیشن</th><th>امدادگر</th>
                     <th>خودرو / پلاک</th>
                     <th>محدوده / شهر</th>
                     <th>نوع کار</th>
-                    <th>بارها</th>
+                    <th>بارها</th><th>صورت‌حساب</th>
                     <th>وضعیت</th>
                     <th style={{ textAlign: 'left' }}>عملیات</th>
                   </tr>
@@ -254,7 +258,7 @@ export default function RescuersPage() {
                   {data.items.map((item) => {
                     const workType = WORK_TYPE_MAP[item.workType] || {};
                     return (
-                      <tr key={item.id}>
+                      <tr key={item.id}><td>{(item.appUserId||item.matchedAppUserId)?<button className="btn btn-outline btn-sm" title={item.appSyncedAt?`آخرین همگام‌سازی: ${faDate(item.appSyncedAt)}`:undefined} onClick={()=>setReview(item.appUserId||item.matchedAppUserId)}>{item.hasAppAccount?'حساب اپلیکیشن دارد · ':''}{item.appVerified||item.matchedAppVerificationStatus==='APPROVED'?'تأیید شده':(item.appVerificationStatus||item.matchedAppVerificationStatus)==='NEEDS_CORRECTION'?'نیازمند اصلاح':'در انتظار احراز'}</button>:'حساب اپلیکیشن ندارد'}</td>
                         <td>
                           <div className="person">
                             <span className={`avatar ${item.workType === 'garage' ? 'purple' : 'green'}`}>
@@ -275,8 +279,8 @@ export default function RescuersPage() {
                           </span>
                         </td>
                         <td>
-                          <span className="strong">{item.zoneName || '—'}</span>
-                          <span className="sub">{item.cityName || 'بدون شهر'}</span>
+                          <span className="strong">{item.appDistrict || item.zoneName || '—'}</span>
+                          <span className="sub">{item.appCity || item.cityName || 'بدون شهر'}</span>
                         </td>
                         <td>
                           <Badge tone={item.workType === 'garage' ? 'purple' : 'brand'}>
@@ -313,7 +317,7 @@ export default function RescuersPage() {
                           </Badge>
                         </td>
                         <td>
-                          <div className="cell-actions">
+                          <div className="cell-actions">{(item.appUserId||item.matchedAppUserId)&&<button className="btn btn-outline btn-sm" onClick={()=>setReview(item.appUserId||item.matchedAppUserId)}>مدیریت حساب و فعالیت</button>}
                             <button type="button" className="btn btn-icon" title="جزئیات" onClick={() => openDetails(item)}>
                               👁
                             </button>
@@ -526,12 +530,13 @@ export default function RescuersPage() {
         ) : null}
       </Modal>
 
+      <Modal size="driver-account-modal" open={Boolean(review)} title="حساب و احراز اپلیکیشن امدادگر" onClose={()=>setReview(null)}>{review&&<LinkedDriverAccount userId={review} onChanged={load} onDeleted={()=>{setReview(null);load();}}/>}</Modal>
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="حذف امدادگر"
         description={
           deleteTarget
-            ? `آیا از حذف «${deleteTarget.fullName}» مطمئن هستید؟ امدادگر دارای بار قابل حذف نیست؛ در آن صورت او را غیرفعال کنید.`
+            ? `آیا از حذف «${deleteTarget.fullName}» مطمئن هستید؟ سوابق بار و مالی حفظ می‌شود. حساب اپلیکیشن متصل نیز حذف می‌شود؛ مأموریت فعال یا تسویه باز باید ابتدا تعیین تکلیف شود.`
             : ''
         }
         confirmText="حذف امدادگر"
@@ -542,3 +547,6 @@ export default function RescuersPage() {
     </>
   );
 }
+
+
+export default function RescuersPage() { return <PanelRescuers />; }

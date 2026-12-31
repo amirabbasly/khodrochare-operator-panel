@@ -38,6 +38,10 @@ async function bootstrap() {
     await seedDemo(db, { quiet: false });
   }
 
+  const flushSms=require('./services/loadSms').createLoadSmsWorker(db);
+  let sendingSms=null;
+  const sendSms=()=>{if(sendingSms)return sendingSms;sendingSms=flushSms().catch(()=>console.error('Load SMS queue processing failed')).finally(()=>{sendingSms=null;});return sendingSms;};
+  const smsTimer=setInterval(sendSms,3000);smsTimer.unref();void sendSms();
   const app = createApp();
   const server = app.listen(config.port, '0.0.0.0', () => {
     console.log('');
@@ -50,6 +54,8 @@ async function bootstrap() {
   });
 
   const shutdown = async (signal) => {
+    clearInterval(smsTimer);
+    if(sendingSms)await sendingSms;
     console.log(`\n${signal} دریافت شد؛ خاموش شدن سرویس…`);
     server.close(async () => {
       await closeDb();
