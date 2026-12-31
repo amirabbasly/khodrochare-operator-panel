@@ -9,6 +9,8 @@ import { useToast } from '@/components/ToastProvider';
 const emptyForm = {
   firstName: '',
   lastName: '',
+  username: '',
+  password: '',
   phone: '',
   nationalId: '',
   role: 'operator',
@@ -32,6 +34,8 @@ export default function OperatorFormModal({ open, onClose, onSaved, initial = nu
       setForm({
         firstName: initial.firstName || '',
         lastName: initial.lastName || '',
+        username: initial.username || '',
+        password: '',
         phone: initial.phone || '',
         nationalId: initial.nationalId || '',
         role: initial.role || 'operator',
@@ -55,7 +59,18 @@ export default function OperatorFormModal({ open, onClose, onSaved, initial = nu
     const errors = {};
     if (!form.firstName.trim()) errors.firstName = 'نام را وارد کنید.';
     if (!form.lastName.trim()) errors.lastName = 'نام خانوادگی را وارد کنید.';
-    if (!/^09\d{9}$/.test(normalizePhoneInput(form.phone))) {
+    if (!/^[a-z0-9._]{4,30}$/.test(form.username.trim().toLowerCase())) {
+      errors.username = 'نام کاربری باید ۴ تا ۳۰ کاراکتر و شامل حروف انگلیسی، عدد، نقطه یا خط زیر باشد.';
+    }
+    if (!isEdit) {
+      if (form.password.length < 10) errors.password = 'رمز عبور باید حداقل ۱۰ کاراکتر باشد.';
+      else if (!/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) {
+        errors.password = 'رمز عبور باید شامل حرف انگلیسی و عدد باشد.';
+      } else if (form.username && form.password.toLowerCase().includes(form.username.toLowerCase())) {
+        errors.password = 'رمز عبور نباید شامل نام کاربری باشد.';
+      }
+    }
+    if (form.phone && !/^0\d{10}$/.test(normalizePhoneInput(form.phone))) {
       errors.phone = 'شماره تماس معتبر نیست.';
     }
 
@@ -69,11 +84,13 @@ export default function OperatorFormModal({ open, onClose, onSaved, initial = nu
     const payload = {
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
-      phone: normalizePhoneInput(form.phone),
+      username: form.username.trim().toLowerCase(),
+      phone: form.phone ? normalizePhoneInput(form.phone) : null,
       nationalId: form.nationalId ? faDigitsToLatin(form.nationalId) : null,
       role: form.role,
       isActive: form.isActive,
     };
+    if (!isEdit) payload.password = form.password;
 
     try {
       const response = isEdit
@@ -99,7 +116,7 @@ export default function OperatorFormModal({ open, onClose, onSaved, initial = nu
     <Modal
       open={open}
       title={isEdit ? 'ویرایش کاربر' : 'ساخت اپراتور جدید'}
-      subtitle="Users sign in with their registered phone number and a one-time SMS code."
+      subtitle="نام کاربری و رمز عبور را در اختیار اپراتور قرار دهید."
       onClose={onClose}
       footer={
         <>
@@ -139,6 +156,37 @@ export default function OperatorFormModal({ open, onClose, onSaved, initial = nu
           />
         </Field>
 
+        <Field label="نام کاربری" required error={fieldErrors.username} hint="فقط حروف انگلیسی، عدد، نقطه و خط زیر">
+          <input
+            type="text"
+            dir="ltr"
+            value={form.username}
+            onChange={(event) => update('username', event.target.value)}
+            placeholder="ali.rezaei"
+            required
+          />
+        </Field>
+
+        {!isEdit ? (
+          <Field label="رمز عبور" required error={fieldErrors.password} hint="حداقل ۱۰ کاراکتر، شامل حرف انگلیسی و عدد (بدون نام کاربری)">
+            <input
+              type="text"
+              dir="ltr"
+              value={form.password}
+              onChange={(event) => update('password', event.target.value)}
+              placeholder="••••••••"
+              required
+            />
+          </Field>
+        ) : (
+          <Field label="نقش کاربر" error={fieldErrors.role}>
+            <select value={form.role} onChange={(event) => update('role', event.target.value)}>
+              <option value="operator">اپراتور</option>
+              <option value="admin">مدیر</option>
+            </select>
+          </Field>
+        )}
+
         <Field label="شماره تماس" error={fieldErrors.phone}>
           <input
             type="tel"
@@ -146,7 +194,6 @@ export default function OperatorFormModal({ open, onClose, onSaved, initial = nu
             value={form.phone}
             onChange={(event) => update('phone', normalizePhoneInput(event.target.value))}
             placeholder="09121112233"
-            required
           />
         </Field>
 
@@ -160,12 +207,14 @@ export default function OperatorFormModal({ open, onClose, onSaved, initial = nu
           />
         </Field>
 
-        <Field label={'\u0646\u0642\u0634 \u06A9\u0627\u0631\u0628\u0631'} error={fieldErrors.role}>
-          <select value={form.role} onChange={(event) => update('role', event.target.value)}>
-            <option value="operator">{'\u0627\u067E\u0631\u0627\u062A\u0648\u0631'}</option>
-            <option value="admin">{'\u0645\u062F\u06CC\u0631'}</option>
-          </select>
-        </Field>
+        {!isEdit ? (
+          <Field label="نقش کاربر" error={fieldErrors.role}>
+            <select value={form.role} onChange={(event) => update('role', event.target.value)}>
+              <option value="operator">اپراتور</option>
+              <option value="admin">مدیر</option>
+            </select>
+          </Field>
+        ) : null}
 
         <div className="field full">
           <label className="checkbox-row">

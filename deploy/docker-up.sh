@@ -28,7 +28,7 @@ require_env() {
   fi
 }
 
-for key in JWT_SECRET DB_PASSWORD PANEL_ADMIN_PHONE NIAZPARDAZ_API_KEY; do
+for key in JWT_SECRET DB_PASSWORD ADMIN_PASSWORD NIAZPARDAZ_API_KEY; do
   require_env "$key"
 done
 

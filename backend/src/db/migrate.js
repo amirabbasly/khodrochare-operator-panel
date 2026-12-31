@@ -96,64 +96,25 @@ async function migrate({ quiet = false } = {}) {
 
   const userCount = Number(await db.scalar('SELECT COUNT(*)::int AS count FROM users'));
   let createdAdmin = false;
-  let promotedAdmin = false;
-  const bootstrapPhone = config.defaultAdmin.phone;
-  if (bootstrapPhone && !/^09\d{9}$/.test(bootstrapPhone)) {
-    throw new Error('PANEL_ADMIN_PHONE must be a mobile number in 09XXXXXXXXX format.');
-  }
-
-  if (userCount === 0 && !bootstrapPhone) {
-    throw new Error('PANEL_ADMIN_PHONE is required to create the first OTP-enabled panel administrator.');
-  }
-
-  if (bootstrapPhone) {
-    const result = await db.transaction(async (tx) => {
-      const phoneOwner = await tx.one(
-        'SELECT id,role,is_active FROM users WHERE phone=$1 ORDER BY id LIMIT 1 FOR UPDATE',
-        [bootstrapPhone]
-      );
-
-      // The configured bootstrap number may already belong to an operator
-      // created earlier. Treat the explicit environment setting as the owner's
-      // instruction to use that same account as the initial administrator.
-      if (phoneOwner) {
-        if (!phoneOwner.is_active) {
-          throw new Error('PANEL_ADMIN_PHONE belongs to an inactive panel account. Activate that account before bootstrapping the administrator.');
-        }
-        if (phoneOwner.role !== 'admin') {
-          await tx.query("UPDATE users SET role='admin',updated_at=NOW() WHERE id=$1", [phoneOwner.id]);
-          return { promotedAdmin: true };
-        }
-        return {};
-      }
-
-      const unassignedAdmin = await tx.one(
-        "SELECT id FROM users WHERE role='admin' AND phone IS NULL ORDER BY id LIMIT 1 FOR UPDATE"
-      );
-      if (unassignedAdmin) {
-        await tx.query('UPDATE users SET phone=$1,updated_at=NOW() WHERE id=$2', [bootstrapPhone, unassignedAdmin.id]);
-        return {};
-      }
-
-      const { firstName, lastName } = config.defaultAdmin;
-      await tx.query(
-        `INSERT INTO users (first_name, last_name, username, password_hash, phone, role, is_active)
-         VALUES ($1, $2, $3, $4, $5, 'admin', TRUE)`,
-        [firstName, lastName, `staff_${Date.now()}`, hashPassword(require('node:crypto').randomBytes(48).toString('base64url')), bootstrapPhone]
-      );
-      return { createdAdmin: true };
-    });
-    createdAdmin = Boolean(result?.createdAdmin);
-    promotedAdmin = Boolean(result?.promotedAdmin);
+  if (userCount === 0) {
+    const { username, password, firstName, lastName } = config.defaultAdmin;
+    await db.query(
+      `INSERT INTO users (first_name, last_name, username, password_hash, role, is_active)
+       VALUES ($1, $2, $3, $4, 'admin', TRUE)`,
+      [firstName, lastName, username, hashPassword(password)]
+    );
+    createdAdmin = true;
   }
 
   if (!quiet) {
     console.log('✅ مهاجرت پایگاه داده با موفقیت انجام شد.');
-    if (createdAdmin) console.log('OTP-enabled default administrator created.');
-    if (promotedAdmin) console.log('Configured bootstrap phone account promoted to administrator.');
+    if (createdAdmin) {
+      console.log(`👤 حساب مدیر پیش‌فرض ساخته شد → نام کاربری: ${config.defaultAdmin.username}`);
+      console.log('🔑 رمز عبور از متغیر ADMIN_PASSWORD تنظیم شده است.');
+    }
   }
 
-  return { createdAdmin, promotedAdmin };
+  return { createdAdmin };
 }
 
 if (require.main === module) {

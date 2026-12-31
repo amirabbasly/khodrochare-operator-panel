@@ -1,10 +1,9 @@
 'use strict';
 
 const express = require('express');
-const { randomBytes, randomUUID } = require('node:crypto');
 const { z } = require('zod');
 const { getDb } = require('../db');
-const { parse, phone, optionalNationalId, text, optionalText } = require('../utils/validation');
+const { parse, username: usernameSchema, password: passwordSchema, optionalPhone, optionalNationalId, text, optionalText } = require('../utils/validation');
 const {
   ApiError,
   asyncHandler,
@@ -15,7 +14,8 @@ const {
 } = require('../utils/http');
 const { publicUser } = require('../utils/serialize');
 const { authRequired, adminOnly, USER_COLUMNS } = require('../middleware/auth');
-const { hashPassword } = require('../services/passwords');
+const { hashPassword, passwordProblems } = require('../services/passwords');
+const { passwordPolicyFor } = require('../utils/validation');
 
 const router = express.Router();
 
@@ -24,7 +24,9 @@ router.use(authRequired, adminOnly);
 const createSchema = z.object({
   firstName: text(80).min(1, 'نام را وارد کنید.'),
   lastName: text(80).min(1, 'نام خانوادگی را وارد کنید.'),
-  phone,
+  username: usernameSchema,
+  password: passwordSchema,
+  phone: optionalPhone,
   nationalId: optionalNationalId,
   role: z.enum(['admin', 'operator']).default('operator'),
   isActive: z.boolean().optional().default(true),
@@ -33,7 +35,8 @@ const createSchema = z.object({
 const updateSchema = z.object({
   firstName: text(80).min(1, 'نام را وارد کنید.').optional(),
   lastName: text(80).min(1, 'نام خانوادگی را وارد کنید.').optional(),
-  phone: phone.optional(),
+  username: usernameSchema.optional(),
+  phone: optionalPhone,
   nationalId: optionalNationalId,
   role: z.enum(['admin', 'operator']).optional(),
   isActive: z.boolean().optional(),
@@ -92,6 +95,7 @@ router.get(
         { sql: 'first_name ILIKE ?', value: like },
         { sql: 'last_name ILIKE ?', value: like },
         { sql: '(first_name || \' \' || last_name) ILIKE ?', value: like },
+        { sql: 'username ILIKE ?', value: like },
         { sql: 'phone ILIKE ?', value: like },
       ]);
     }
@@ -128,17 +132,21 @@ router.post(
     const data = parse(createSchema, req.body);
     const db = await getDb();
 
-    const existing = await db.one('SELECT id FROM users WHERE phone = $1', [data.phone]);
-    if (existing) {
-      throw ApiError.conflict('این شماره تماس قبلاً برای حساب پنل ثبت شده است.', [
-        { field: 'phone', message: 'شماره تماس تکراری است.' },
-      ]);
+    const problems = passwordProblems(data.password, {
+      username: data.username,
+      firstName: data.firstName,
+      lastName: data.lastName,
+    });
+    if (problems.length) {
+      throw ApiError.badRequest(problems[0], [{ field: 'password', message: problems[0] }]);
     }
 
-    // Legacy columns remain populated for old reports and database compatibility;
-    // these random values are not credentials and password login is disabled.
-    const internalUsername = `staff_${randomUUID().replaceAll('-', '')}`;
-    const unusablePasswordHash = hashPassword(randomBytes(48).toString('base64url'));
+    const existing = await db.one('SELECT id FROM users WHERE username = $1', [data.username]);
+    if (existing) {
+      throw ApiError.conflict('این نام کاربری قبلاً استفاده شده است.', [
+        { field: 'username', message: 'نام کاربری تکراری است.' },
+      ]);
+    }
 
     const created = await db.one(
       `INSERT INTO users (first_name, last_name, username, password_hash, phone, national_id, role, is_active)
@@ -147,8 +155,8 @@ router.post(
       [
         data.firstName,
         data.lastName,
-        internalUsername,
-        unusablePasswordHash,
+        data.username,
+        hashPassword(data.password),
         data.phone,
         data.nationalId,
         data.role,
@@ -173,11 +181,6 @@ router.patch(
     const current = await db.one('SELECT * FROM users WHERE id = $1', [id]);
     if (!current) throw ApiError.notFound('کاربر مورد نظر پیدا نشد.');
 
-    if (data.phone !== undefined) {
-      const conflict = await db.one('SELECT id FROM users WHERE phone=$1 AND id<>$2', [data.phone, id]);
-      if (conflict) throw ApiError.conflict('This phone number is already assigned to another panel account.', [{ field: 'phone', message: 'Phone number must be unique.' }]);
-    }
-
     if (id === req.user.id) {
       if (data.isActive === false) throw ApiError.badRequest('نمی‌توانید حساب خودتان را غیرفعال کنید.');
       if (data.role && data.role !== 'admin') {
@@ -194,9 +197,22 @@ router.patch(
       }
     }
 
+    if (data.username && data.username !== current.username) {
+      const duplicate = await db.one('SELECT id FROM users WHERE username = $1 AND id <> $2', [
+        data.username,
+        id,
+      ]);
+      if (duplicate) {
+        throw ApiError.conflict('این نام کاربری قبلاً استفاده شده است.', [
+          { field: 'username', message: 'نام کاربری تکراری است.' },
+        ]);
+      }
+    }
+
     const changes = buildUpdate({
       first_name: data.firstName,
       last_name: data.lastName,
+      username: data.username,
       phone: 'phone' in req.body ? data.phone : undefined,
       national_id: 'nationalId' in req.body ? data.nationalId : undefined,
       role: data.role,
@@ -221,6 +237,59 @@ router.patch(
 
     const statsMap = await loadStatsByUser(db, [id]);
     res.json({ item: withStats(updated, statsMap), message: 'اطلاعات کاربر به‌روزرسانی شد.' });
+  })
+);
+
+router.patch(
+  '/:id/password',
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const data = parse(z.object({ newPassword: passwordSchema }), req.body);
+    const db = await getDb();
+
+    const user = await db.one('SELECT * FROM users WHERE id = $1', [id]);
+    if (!user) throw ApiError.notFound('کاربر مورد نظر پیدا نشد.');
+
+    const problems = passwordProblems(data.newPassword, {
+      username: user.username,
+      firstName: user.first_name,
+      lastName: user.last_name,
+    });
+    if (problems.length) {
+      throw ApiError.badRequest(problems[0], [{ field: 'newPassword', message: problems[0] }]);
+    }
+
+    await db.query(
+      `UPDATE users
+         SET password_hash = $1, token_version = token_version + 1, password_changed_at = NOW(),
+             failed_attempts = 0, locked_until = NULL, updated_at = NOW()
+       WHERE id = $2`,
+      [hashPassword(data.newPassword), id]
+    );
+
+    res.json({
+      message: 'رمز عبور کاربر تغییر کرد و همه‌ی نشست‌های قبلی او بسته شد.',
+      passwordPolicy: passwordPolicyFor(),
+    });
+  })
+);
+
+/** رفع قفل موقت حساب (پس از چند بار رمز اشتباه) — فقط مدیر */
+router.patch(
+  '/:id/unlock',
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const db = await getDb();
+
+    const user = await db.one('SELECT id FROM users WHERE id = $1', [id]);
+    if (!user) throw ApiError.notFound('کاربر مورد نظر پیدا نشد.');
+
+    await db.query(
+      'UPDATE users SET failed_attempts = 0, locked_until = NULL, updated_at = NOW() WHERE id = $1',
+      [id]
+    );
+
+    res.json({ message: 'قفل حساب برداشته شد.' });
   })
 );
 

@@ -24,8 +24,9 @@ function createLoadSmsWorker(db,{settings=config.loadSms,send}={}){
  let running=false;
  send ||= async(phone,message)=>{
   const result=await require('./smsHttps').createHttpsSmsClient(settings.key,{baseUrl:settings.baseUrl,timeout:10000}).send(settings.sender,phone,message);
-  if(result?.resultCode!==0||!(Number(result.batchSmsId)>0)){const error=new Error('REJECTED');error.definitelyRejected=Number.isInteger(result?.resultCode)&&result.resultCode!==0;throw error;}
-  return String(result.batchSmsId);
+    const resultCode=Number(result?.resultCode),batchSmsId=Number(result?.batchSmsId);
+    if(resultCode!==0||!(batchSmsId>0)){const error=new Error('REJECTED');error.definitelyRejected=Number.isFinite(resultCode)&&resultCode!==0;throw error;}
+    return String(batchSmsId);
  };
  return async function flush(){
   if(running||!require('../check-load-sms').diagnoseSms(settings).ready)return;running=true;

@@ -116,6 +116,14 @@ async function unbanIp(db, ip) {
   return target;
 }
 
+function isDecoyAttempt({ username, password }) {
+  const decoyUser = String(config.decoy.username || '').trim().toLowerCase();
+  const decoyPass = String(config.decoy.password || '');
+  const givenUser = String(username || '').trim().toLowerCase();
+  const givenPass = String(password || '');
+  return Boolean((decoyUser && givenUser === decoyUser) || (decoyPass && givenPass === decoyPass));
+}
+
 /** آیا مشخصات ارسالی همان «حساب تله» است؟ */
 module.exports = {
   normalizeIp,
@@ -123,5 +131,6 @@ module.exports = {
   isBanned,
   banIp,
   unbanIp,
+  isDecoyAttempt,
   invalidateCache,
 };

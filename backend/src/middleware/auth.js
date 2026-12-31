@@ -6,13 +6,14 @@ const { getDb } = require('../db');
 const { ApiError, asyncHandler } = require('../utils/http');
 
 const USER_COLUMNS =
-  'id, first_name, last_name, phone, national_id, role, is_active, last_login_at, created_at, updated_at, token_version';
+  'id, first_name, last_name, username, phone, national_id, role, is_active, last_login_at, created_at, updated_at, token_version';
 
 function signToken(user) {
   return jwt.sign(
     {
       sub: user.id,
       role: user.role,
+      username: user.username,
       // با هر تغییر رمز توسط مدیر یک واحد بالا می‌رود ⇒ همه‌ی نشست‌های قبلی باطل می‌شوند
       tv: Number(user.token_version || 0),
     },

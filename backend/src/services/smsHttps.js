@@ -22,7 +22,9 @@ function createHttpsSmsClient(key, options = {}, request = https.request) {
         'Content-Length': Buffer.byteLength(body),
       } }, res => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
-          const error = new Error('SMS_HTTP_ERROR'); error.errorCode = res.statusCode;
+          const error = new Error('SMS_HTTP_ERROR');
+          error.errorCode = res.statusCode;
+          error.definitelyRejected = res.statusCode >= 400 && res.statusCode < 500;
           finish(error); res.destroy(); return;
         }
         let bytes = 0; const chunks = [];
@@ -37,8 +39,20 @@ function createHttpsSmsClient(key, options = {}, request = https.request) {
           if (settled) return;
           try {
             const envelope = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            if (envelope.success !== true) { finish(new Error('SMS_PROVIDER_FAILURE')); return; }
-            finish(null, envelope.result);
+            // Niazpardaz deployments return either the raw SDK result
+            // { batchSmsId, resultCode } or an older { success, result } wrapper.
+            if (envelope?.success === false) {
+              const error = new Error('SMS_PROVIDER_FAILURE');
+              error.definitelyRejected = true;
+              finish(error);
+              return;
+            }
+            const result = envelope?.success === true ? envelope.result : (envelope?.result ?? envelope);
+            if (!result || typeof result !== 'object') {
+              finish(new Error('SMS_INVALID_RESPONSE'));
+              return;
+            }
+            finish(null, result);
           } catch { finish(new Error('SMS_INVALID_RESPONSE')); }
         });
       });

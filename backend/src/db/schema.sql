@@ -36,20 +36,6 @@ CREATE TABLE IF NOT EXISTS panel_webhook_events (
 );
 CREATE INDEX IF NOT EXISTS panel_webhook_events_received_idx ON panel_webhook_events (received_at DESC);
 
-CREATE TABLE IF NOT EXISTS operator_login_otps (
-  id BIGSERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  phone VARCHAR(20) NOT NULL,
-  code_hash CHAR(64) NOT NULL,
-  status VARCHAR(16) NOT NULL DEFAULT 'SENDING' CHECK (status IN ('SENDING','SENT','CONSUMED','INVALIDATED','LOCKED','FAILED')),
-  attempts INTEGER NOT NULL DEFAULT 0,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  sent_at TIMESTAMPTZ,
-  consumed_at TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS operator_login_otps_phone_created_idx ON operator_login_otps (phone, created_at DESC);
-
 CREATE TABLE IF NOT EXISTS zones (
   id         SERIAL PRIMARY KEY,
   name       VARCHAR(80) NOT NULL UNIQUE,
